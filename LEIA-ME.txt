@@ -1,4 +1,7 @@
-MEU FINANCEIRO 11.0 - CONTA ONLINE (PC E CELULAR SINCRONIZADOS)
+MEU FINANCEIRO 12.0 - ESTILO IPHONE, CONTA ONLINE (PC E CELULAR SINCRONIZADOS)
+
+ATUALIZANDO DE UMA VERSÃO ANTERIOR: envie os arquivos deste pacote por cima dos antigos. O config.js não vem neste
+pacote de propósito, para não apagar a sua configuração do Firebase.
 
 ANTES DE TUDO
 No app atual: Ajustes > Exportar backup. Guarde o arquivo.
@@ -39,4 +42,4 @@ COMO FUNCIONA
   Continue exportando backups de vez em quando.
 - Por padrão o aparelho fica conectado. Para pedir senha ao abrir: Ajustes > Conta online.
 
-Fonte: Instrument Sans (SIL Open Font License 1.1). Ícones: Lucide (licença ISC).
+Fonte: a do sistema (SF Pro no iPhone, iPad e Mac); nos outros aparelhos, Inter (SIL Open Font License 1.1). Ícones: Lucide (licença ISC).
