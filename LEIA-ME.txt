@@ -1,0 +1,18 @@
+MEU FINANCEIRO V9.0 - EDIÇÃO ONLINE
+
+Esta edição não contém nenhum dado financeiro. Ela pode ser publicada na internet.
+Os dados que você lançar ficam só no navegador de cada aparelho (sem servidor, login ou sincronização).
+
+PUBLICAR NO GITHUB PAGES (gratuito, dá para fazer pelo celular)
+1. Crie uma conta em github.com e um repositório público (ex.: meu-financeiro).
+2. No repositório: Add file > Upload files. Envie TODOS os arquivos desta pasta, soltos (não a pasta).
+3. Settings > Pages > Build and deployment > Source: Deploy from a branch > main / (root) > Save.
+4. Em 1 a 2 minutos o app fica em https://SEU-USUARIO.github.io/meu-financeiro/
+
+LEVAR SEUS DADOS
+1. No app local: Ajustes > Exportar backup.
+2. No app online: Início > Importar backup (ou Ajustes > Importar backup).
+3. No Chrome: menu > Adicionar à tela inicial / Instalar app.
+
+NUNCA envie para o repositório o pacote local (com dados) nem arquivos de backup .json.
+Exporte backups com frequência: limpar os dados do Chrome apaga os lançamentos.
