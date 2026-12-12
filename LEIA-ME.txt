@@ -1,26 +1,42 @@
-MEU FINANCEIRO 10.0 (PC E CELULAR)
+MEU FINANCEIRO 11.0 - CONTA ONLINE (PC E CELULAR SINCRONIZADOS)
 
-Esta versão não traz nenhum dado financeiro dentro do código: pode ser publicada no GitHub Pages.
-Os dados ficam no navegador de cada aparelho. Para levar de um aparelho a outro, use Exportar/Importar backup.
+ANTES DE TUDO
+No app atual: Ajustes > Exportar backup. Guarde o arquivo.
 
-ATUALIZAR NO GITHUB PAGES
-1. No repositório: Add file > Upload files. Envie todos os arquivos desta pasta, soltos (substituem os antigos).
-2. Clique em Commit changes e espere 1 a 2 minutos. Atualize a página do app.
+1) PUBLICAR A VERSÃO NOVA NO GITHUB
+- No repositório: Add file > Upload files > envie TODOS os arquivos desta pasta (substituem os antigos) > Commit changes.
 
-PRIMEIRO USO EM UM APARELHO
-- No app antigo: Ajustes > Exportar backup. No novo: Início > Importar backup.
-- No Chrome: menu > Instalar app (celular) ou ícone de instalar na barra de endereço (PC).
+2) CRIAR O PROJETO NO FIREBASE (gratuito, sem cartão) - pelo PC
+- Acesse console.firebase.google.com e crie um projeto (pode desativar o Google Analytics).
+- Authentication > Começar > Método de login > E-mail/senha > Ativar > Salvar.
+- Firestore Database > Criar banco de dados > edição Standard, se perguntar > local "southamerica-east1 (São Paulo)" > modo de produção.
+- Ainda no Firestore, aba Regras: apague o que estiver lá, cole o conteúdo de REGRAS-FIRESTORE.txt e clique em Publicar.
+- Engrenagem > Configurações do projeto > Seus apps > ícone </> (Web) > dê um apelido > Registrar app.
+  Aparece um bloco "firebaseConfig". Você vai usar a apiKey e o projectId.
 
-LOGIN (opcional)
-- Ajustes > Login > Ativar login. Os dados passam a ficar criptografados (AES-256) e só abrem com usuário e senha.
-- O login vale para o aparelho onde foi ativado. Em outro aparelho, ative de novo.
-- Com login ativo, o backup sai protegido pela mesma senha.
-- Não há como recuperar senha esquecida. Exporte backups com frequência.
-- O app bloqueia sozinho depois de 5 minutos em segundo plano.
+3) LIGAR O APP AO FIREBASE (escolha uma forma)
+- Forma A (vale para todos os aparelhos): no GitHub, abra o arquivo config.js, clique no lápis,
+  preencha apiKey e projectId entre as aspas e clique em Commit changes.
+  O GitHub pode avisar que encontrou uma "Google API Key": para o Firebase isso é normal,
+  quem protege os dados são as regras do Firestore e a criptografia do app.
+- Forma B (por aparelho): no app, Ajustes > Conta online > Configurar Firebase > cole o bloco firebaseConfig.
 
-IMAGEM DO CARTÃO
-- Cartões > lápis > Escolher imagem. Use uma imagem sem número, nome e código de segurança.
+4) CRIAR A CONTA (no aparelho que já tem seus dados)
+- Abra o app, importe o backup se ainda não estiver com os dados.
+- Ajustes > Conta online > Criar conta > e-mail e senha (mínimo 8 caracteres).
 
-ATALHOS NO PC: setas ← → trocam o mês; N abre um novo lançamento.
+5) NOS OUTROS APARELHOS
+- Abra o mesmo link do GitHub Pages > Ajustes > Conta online > Entrar, com o mesmo e-mail e senha.
+
+COMO FUNCIONA
+- Tudo o que você lança em um aparelho aparece nos outros. O ícone de nuvem no topo mostra a situação
+  e sincroniza na hora quando tocado.
+- Sem internet o app funciona normalmente e sincroniza quando a conexão voltar.
+- Se dois aparelhos mudarem coisas diferentes ao mesmo tempo, o app junta as duas mudanças.
+- Os dados são criptografados no aparelho (AES-256) antes de subir. O Firebase guarda só dados ilegíveis
+  e nunca recebe a sua senha de verdade.
+- A senha NÃO pode ser recuperada. Esquecer a senha = perder o acesso aos dados da conta.
+  Continue exportando backups de vez em quando.
+- Por padrão o aparelho fica conectado. Para pedir senha ao abrir: Ajustes > Conta online.
 
 Fonte: Instrument Sans (SIL Open Font License 1.1). Ícones: Lucide (licença ISC).
