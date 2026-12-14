@@ -830,16 +830,26 @@ body{overflow-x:clip}
 .report-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
 .report-heading .page-title{margin:0}
 .report-heading .btn{white-space:nowrap}
-.form-grid select{min-height:38px;padding-inline:12px 28px;border-radius:10px;background-color:var(--fill);background-position:right 10px center}
+.form-grid select,.tools select{
+  --select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2.5 4.5 3.5 3 3.5-3' fill='none' stroke='%238E8E93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image:var(--select-chevron);background-repeat:no-repeat;background-size:12px;
+}
+.form-grid select{
+  min-height:38px;padding-inline:8px 23px;border-radius:8px;background-position:right 3px center;
+  text-overflow:ellipsis;cursor:pointer;
+}
+.form-grid select:is(:hover,:focus-visible){background-color:var(--fill)}
+.tools select{background-position:right 12px center;cursor:pointer}
 .form-grid select:focus-visible,.tools select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 @supports (appearance:base-select) and selector(::picker(select)){
-  .form-grid select,.tools select{appearance:base-select;color:var(--text);background-image:none;padding-inline:12px;text-align:start}
+  .form-grid select,.tools select{appearance:base-select;display:flex;align-items:center}
+  .form-grid select{justify-content:flex-end}
   .form-grid select::picker(select),.tools select::picker(select){
     appearance:base-select;margin-block:6px;padding:5px;border:1px solid var(--line);
     border-radius:14px;background:var(--surface);color:var(--text);box-shadow:var(--shadow-lg);
     max-height:min(300px,45dvh);overflow:auto
   }
-  select::picker-icon{color:var(--muted);margin-inline-start:auto}
+  .form-grid select::picker-icon,.tools select::picker-icon{display:none}
   select option{min-height:38px;padding:7px 10px;gap:10px;border-radius:9px;overflow-wrap:anywhere}
   select option:is(:checked,:hover,:focus-visible){background:var(--fill);color:var(--text)}
   select option::checkmark{color:var(--accent)}
@@ -1371,7 +1381,7 @@ if(recovered!==null)setTimeout(()=>toast('Os dados salvos estavam em formato inv
 
 </script>
 <script>
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=121',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=122',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
 </script>
 </body>
 </html>
