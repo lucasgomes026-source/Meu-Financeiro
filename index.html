@@ -820,10 +820,59 @@ body{overflow-x:clip}
 .split>*,.split .col>*{min-width:0}
 .day{grid-template-columns:52px minmax(0,1fr)}
 
+/* Navegação, seletores e relatório */
+#sidebarToggle{display:none}
+@media(min-width:1024px){
+  #sidebarToggle{display:grid}
+  html.sidebar-hidden{--side:0px}
+  html.sidebar-hidden #nav{display:none}
+}
+.report-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.report-heading .page-title{margin:0}
+.report-heading .btn{white-space:nowrap}
+.form-grid select{min-height:38px;padding-inline:12px 28px;border-radius:10px;background-color:var(--fill);background-position:right 10px center}
+.form-grid select:focus-visible,.tools select:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+@supports (appearance:base-select) and selector(::picker(select)){
+  .form-grid select,.tools select{appearance:base-select;color:var(--text);background-image:none;padding-inline:12px;text-align:start}
+  .form-grid select::picker(select),.tools select::picker(select){
+    appearance:base-select;margin-block:6px;padding:5px;border:1px solid var(--line);
+    border-radius:14px;background:var(--surface);color:var(--text);box-shadow:var(--shadow-lg);
+    max-height:min(300px,45dvh);overflow:auto
+  }
+  select::picker-icon{color:var(--muted);margin-inline-start:auto}
+  select option{min-height:38px;padding:7px 10px;gap:10px;border-radius:9px;overflow-wrap:anywhere}
+  select option:is(:checked,:hover,:focus-visible){background:var(--fill);color:var(--text)}
+  select option::checkmark{color:var(--accent)}
+}
+.report-cover{padding:18px;border-radius:18px;color:#fff;background:linear-gradient(135deg,#132850,#244982)}
+.report-cover p{margin:0;color:#d8e5f9}
+.report-cover h2{margin:6px 0;font:700 25px/1.15 var(--display)}
+.report-summary{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0;padding:12px;border-radius:12px;background:var(--fill)}
+.report-summary strong{font-size:20px}
+.report-doc h3{margin:14px 0 6px}
+.report-doc table{width:100%;border-collapse:collapse;font-size:13px}
+.report-doc th,.report-doc td{padding:7px 4px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.report-doc th:first-child,.report-doc td:first-child,.report-doc th:last-child,.report-doc td:last-child{white-space:nowrap}
+.report-doc th:last-child,.report-doc td:last-child{text-align:right}
+#printReport{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  html.printing-report,html.printing-report body{padding:0;margin:0;background:#fff;color:#111827}
+  html.printing-report body>*{display:none!important}
+  html.printing-report:not(.is-locked) #printReport{
+    display:block!important;--fill:#eef2f8;--line:#dce3ed;--muted:#475569;
+    print-color-adjust:exact;-webkit-print-color-adjust:exact
+  }
+  #printReport .report-cover{border-bottom:4px solid #0aa46b}
+  #printReport .report-cover,#printReport .report-summary,#printReport tr{break-inside:avoid}
+  #printReport thead{display:table-header-group}
+  #printReport h3{break-after:avoid}
+}
 </style>
 </head>
 <body>
 <header class="topbar" id="topbar">
+  <button type="button" class="icon-btn" id="sidebarToggle" data-act="sidebar" aria-controls="nav" aria-expanded="true" aria-label="Ocultar barra lateral"></button>
   <div class="monthnav" id="monthnav">
     <button type="button" class="icon-btn" data-act="month-prev" aria-label="Mês anterior"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
     <button type="button" class="month-pill" data-act="month-pick" aria-label="Escolher mês de referência"><span id="monthLabel"></span></button>
@@ -852,6 +901,7 @@ body{overflow-x:clip}
 </div>
 <main id="main"><div id="app"></div></main>
 <nav id="nav" aria-label="Seções"></nav>
+<article id="printReport" class="report-doc" aria-hidden="true"></article>
 <div id="toasts" aria-live="polite"></div>
 <dialog id="edit" aria-label="Detalhes"><form id="editForm"></form></dialog>
 <dialog id="ask" aria-label="Confirmação"></dialog>
@@ -932,7 +982,7 @@ function showLogin(msg=''){const sc=$('lockScreen'),env=storedEnv(),cl=env?.mode
 function shake(el){if(!el)return;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
 async function tryLogin(f){const now=Date.now();if(now<coolUntil){$('loginMsg').textContent=`Muitas tentativas. Aguarde ${Math.ceil((coolUntil-now)/1000)} s.`;return}if(!canLock()){$('loginMsg').textContent='Abra o app pelo endereço https (ou localhost) para entrar.';return}const env=storedEnv();if(!env){location.reload();return}const btn=f.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Entrando…';$('loginMsg').textContent='';try{const{obj,L}=await unseal(env,f.elements.user.value,f.elements.pass.value);if(!validData(obj))throw Error('dados');db=obj;normalise(db);lock=L;locked=false;fails=0;if(env.mode==='cloud')pendingPass=f.elements.pass.value;unlockUI()}catch(e){fails++;if(fails>=5){coolUntil=Date.now()+30000;fails=0}$('loginMsg').textContent='Usuário ou senha incorretos.';shake($('loginForm'));f.elements.pass.select()}finally{btn.disabled=false;btn.textContent='Entrar'}}
 function unlockUI(){const sc=$('lockScreen');document.documentElement.classList.remove('is-locked');launched=false;lastRender={tab:null,month:null};save();render();if(reduced()){sc.hidden=true}else{sc.classList.add('leaving');setTimeout(()=>{sc.hidden=true;sc.classList.remove('leaving')},300)}$('loginForm').reset();onUnlocked()}
-function lockNow(){if(!lockEnabled||locked)return;for(const d of [$('edit'),$('ask')])if(d.open)d.close();clearTimeout(syncTimer);locked=true;lock=null;db=initial();invalidate();$('app').innerHTML='';updateLockBtn();showLogin()}
+function lockNow(){if(!lockEnabled||locked)return;clearPrintReport();for(const d of [$('edit'),$('ask')])if(d.open)d.close();clearTimeout(syncTimer);locked=true;lock=null;db=initial();invalidate();$('app').innerHTML='';updateLockBtn();showLogin()}
 const updateLockBtn=()=>{$('lockBtn').hidden=!(lockEnabled&&!locked&&!cloudOn());paintSync()};
 const pwField=(name,label,auto)=>`<label class="field wide"><span>${label}</span><span class="pw"><input name="${name}" type="password" autocomplete="${auto}" required ${auto==='new-password'?'minlength="6"':''}><button type="button" class="pw-eye" data-act="togglepw" aria-label="Mostrar senha">${ico('eye')}</button></span></label>`;
 const userField=(name,label)=>`<label class="field wide"><span>${label}</span><input name="${name}" autocomplete="username" required maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false"></label>`;
@@ -967,13 +1017,23 @@ function statementGroup(e){const i=e.desc.indexOf(' | ');if(i>0)return e.desc.sl
 function statementName(e){const g=statementGroup(e);return g&&e.desc.startsWith(g+' | ')?e.desc.slice(g.length+3):e.desc;}
 
 /* ---------- preferências de tela ---------- */
-const ui=(()=>{try{const u=JSON.parse(localStorage.getItem(UIKEY)||'{}');return{theme:['auto','light','dark'].includes(u.theme)?u.theme:'auto',hide:!!u.hide}}catch(e){return{theme:'auto',hide:false}}})();
+const ui=(()=>{try{const u=JSON.parse(localStorage.getItem(UIKEY)||'{}');return{theme:['auto','light','dark'].includes(u.theme)?u.theme:'auto',hide:!!u.hide,sidebarHidden:!!u.sidebarHidden}}catch(e){return{theme:'auto',hide:false,sidebarHidden:false}}})();
 const saveUI=()=>{try{localStorage.setItem(UIKEY,JSON.stringify(ui))}catch(e){}};
 const darkMQ=matchMedia('(prefers-color-scheme: dark)'),motionMQ=matchMedia('(prefers-reduced-motion: reduce)');
 const reduced=()=>motionMQ.matches;
 function applyTheme(){const t=ui.theme==='auto'?(darkMQ.matches?'dark':'light'):ui.theme;document.documentElement.dataset.theme=t;document.querySelector('meta[name=theme-color]').content=t==='dark'?'#000000':'#F2F2F7'}
 function setTheme(mode){if(ui.theme===mode)return;ui.theme=mode;saveUI();if(document.startViewTransition&&!reduced()){const r=document.documentElement;r.dataset.vt='theme';const vt=document.startViewTransition(()=>{applyTheme();render()});vt.ready.catch(()=>{});vt.finished.finally(()=>{if(r.dataset.vt==='theme')delete r.dataset.vt})}else{applyTheme();render()}}
 darkMQ.addEventListener?.('change',()=>{if(ui.theme==='auto')applyTheme()});
+function updateSidebar(){
+  const hidden=ui.sidebarHidden,b=$('sidebarToggle');
+  document.documentElement.classList.toggle('sidebar-hidden',hidden);
+  const label=hidden?'Mostrar barra lateral':'Ocultar barra lateral';
+  b.setAttribute('aria-expanded',!hidden);
+  b.setAttribute('aria-label',label);
+  b.title=label;
+  b.innerHTML='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>';
+  if(!hidden&&$('navPill'))placePill(true);
+}
 function setHide(v){ui.hide=v;saveUI();document.documentElement.classList.toggle('hide-values',v);const b=$('privacyBtn');b.setAttribute('aria-pressed',v);b.innerHTML=ico(v?'eyeoff':'eye');b.setAttribute('aria-label',v?'Mostrar valores':'Ocultar valores');const t=$('hideToggle');if(t)t.checked=v}
 
 /* ---------- estado de navegação ---------- */
@@ -1022,12 +1082,50 @@ function analytics(){const ms=Array.from({length:projectionRange},(_,i)=>offset(
 return `<div class="panel"><div class="panel-head"><div><h3>Projeção</h3><p>Receitas e despesas cadastradas</p></div><div class="seg" role="group" aria-label="Período">${[6,12].map(n=>`<button type="button" data-act="range" data-range="${n}" class="${projectionRange===n?'on':''}" aria-pressed="${projectionRange===n}">${n} meses</button>`).join('')}</div></div><div class="legend"><span><i style="background:var(--inc)"></i>Receitas</span><span><i style="background:var(--exp)"></i>Despesas</span></div><div class="hscroll" id="projScroll" data-keep-scroll><div class="proj">${rows.map((r,i)=>`<button type="button" class="proj-col" data-act="projection" data-proj="${r.m}" aria-pressed="${r.m===chosen}" aria-label="${esc(monthName(r.m))}: receitas ${cash(r.inc)}, despesas ${cash(r.sp)}"><span class="proj-bars"><i style="height:${r.inc/max*100}%;background:var(--inc);animation-delay:${i*22}ms"></i><i style="height:${r.sp/max*100}%;background:var(--exp);animation-delay:${i*22+50}ms"></i></span><small>${colLabel(r.m,i)}</small></button>`).join('')}</div></div><div class="proj-detail" id="projDetail">${projDetail(chosen)}</div><div class="kv total"><span>Acumulado em ${projectionRange} meses</span><strong>${money(forecast)}</strong></div><p class="mini">Não é saldo bancário. Considera só o que está cadastrado, sem novas compras; despesas recorrentes entram até o último mês lançado.</p></div>
 <div class="panel"><div class="panel-head"><div><h3>Distribuição</h3><p>${esc(cap(monthLong(month)))}</p></div></div><div class="donut-wrap"><div class="donut">${donut([{v:bills/den,color:'var(--exp)'},{v:direct/den,color:'var(--mid)'},{v:remaining/den,color:'var(--inc)'}])}<div class="donut-c"><strong>${inc?Math.round(sp/inc*100)+'%':'—'}</strong><small>comprometido</small></div></div><div class="donut-legend lines">${kv('<i class="dot" style="background:var(--exp)"></i>Cartões',money(bills))}${kv('<i class="dot" style="background:var(--mid)"></i>Gastos diretos',money(direct))}${kv('<i class="dot" style="background:var(--inc)"></i>Sobra',money(remaining))}</div></div>${sp>inc?`<div class="note warn">${ico('alert')}<span>Déficit projetado de ${money(sp-inc)}. O gráfico mostra como os gastos se dividem.</span></div>`:''}<div class="btn-row" style="margin-top:14px"><button class="btn soft" data-act="quick">${ico('plus')}Registrar gasto</button><button class="btn" data-tab="Cartões">${ico('card')}Faturas</button></div></div>`}
 function dashboard(){const inc=income(month),sp=spending(month),pending=db.cards.reduce((s,c)=>s+(paid(c.id,month)?0:bill(c.id,month)),0),out=expenses(month),outTotal=sum(out),cats=categories.map(n=>[n,sum(out.filter(e=>e.category===n))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),directPending=sum(out.filter(e=>e.method==='direct'&&!e.settled)),maxBill=Math.max(1,...db.cards.map(x=>bill(x.id,month))),maxCat=Math.max(1,...cats.map(x=>x[1])),pct=inc?Math.round(sp/inc*100):0;
-return `<h1 class="page-title">Início</h1><div class="top-grid">${hero()}<section class="sec top-stats"><div class="sec-head"><h2>${esc(cap(monthLong(month)))}</h2><span class="muted">Previsto para o mês</span></div><div class="stats">${stat('Receitas',inc,'Salário e extras')}${stat('Despesas',sp,'Cartões e gastos diretos')}${stat('Sobra',inc-sp,'Não é o saldo de hoje',inc>=sp?'good':'bad')}${stat('Faturas em aberto',pending,'Ainda não marcadas como pagas')}</div></section></div>${!db.entries.length&&!db.cards.length?`<section class="sec panel"><h3>Comece por aqui</h3><p class="mini" style="margin:6px 0 14px">Se você já usa o app em outro endereço ou aparelho, exporte o backup por lá e importe aqui. Os dados ficam só neste navegador.</p><div class="btn-row"><button class="btn primary" data-act="import">${ico('upload')}Importar backup</button><button class="btn" data-act="newcard">${ico('card')}Adicionar cartão</button></div></section>`:''}
+return `<div class="report-heading"><h1 class="page-title">Início</h1><button type="button" class="btn sm" data-act="daily-report">${ico('download')}Relatório diário</button></div><div class="top-grid">${hero()}<section class="sec top-stats"><div class="sec-head"><h2>${esc(cap(monthLong(month)))}</h2><span class="muted">Previsto para o mês</span></div><div class="stats">${stat('Receitas',inc,'Salário e extras')}${stat('Despesas',sp,'Cartões e gastos diretos')}${stat('Sobra',inc-sp,'Não é o saldo de hoje',inc>=sp?'good':'bad')}${stat('Faturas em aberto',pending,'Ainda não marcadas como pagas')}</div></section></div>${!db.entries.length&&!db.cards.length?`<section class="sec panel"><h3>Comece por aqui</h3><p class="mini" style="margin:6px 0 14px">Se você já usa o app em outro endereço ou aparelho, exporte o backup por lá e importe aqui. Os dados ficam só neste navegador.</p><div class="btn-row"><button class="btn primary" data-act="import">${ico('upload')}Importar backup</button><button class="btn" data-act="newcard">${ico('card')}Adicionar cartão</button></div></section>`:''}
 <section class="sec cols lead" id="analytics">${analytics()}</section>
 <section class="sec cols two"><div class="panel"><div class="panel-head"><div><h3>Orçamento do mês</h3><p>Quanto da renda já está comprometido</p></div></div><div class="meter-head"><span class="muted">Comprometido</span><strong class="${sp>inc?'bad':''}">${pct}%</strong></div>${bar(sp,inc,sp>inc?'var(--bad)':'var(--primary)')}<div class="lines" style="margin-top:8px">${kv('Cartões',money(totalBills(month)))}${kv('Fora dos cartões',money(other(month)))}${kv('Gastos diretos não confirmados',money(directPending))}</div><p class="mini" style="margin-top:6px">Inclui previsões e compras já lançadas. Não representa tudo o que ainda falta pagar.</p></div>
 <div class="panel"><div class="panel-head"><div><h3>Faturas por banco</h3><p>Vencimentos deste mês</p></div><button class="link" data-tab="Cartões">Cartões${ico('right')}</button></div><div class="lines">${db.cards.map((c,i)=>`<button class="row" data-act="statement" data-id="${esc(c.id)}">${cardTile(c)}<span class="row-main"><span class="row-title">${esc(c.name)}</span><span class="row-sub">${paid(c.id,month)?'Paga':'Vence '+dateLabel(dueDate(c,month))}</span>${bar(bill(c.id,month),maxBill,c.color,i*40)}</span><span class="row-end"><span class="row-amount money">${cash(bill(c.id,month))}</span>${paid(c.id,month)?`<span class="chip ok">${ico('check')}Paga</span>`:''}</span></button>`).join('')}</div></div></section>
 <section class="sec panel"><div class="panel-head"><div><h3>Gastos por categoria</h3><p>Compras detalhadas; valores manuais de faturas podem diferir.</p></div></div>${cats.length?`<div class="lines">${cats.map(([n,v],i)=>`<div class="row">${catTile(n)}<div class="row-main"><span class="row-title">${esc(n)}</span>${bar(v,maxCat,CAT[n][1],i*40)}</div><div class="row-end"><span class="row-amount money">${cash(v)}</span><span class="mini">${outTotal?Math.round(v/outTotal*100):0}%</span></div></div>`).join('')}</div>`:empty('Nenhuma compra detalhada neste mês.')}</section>
 <p class="mini sec">${db.net===null?'O salário bruto está sendo usado como renda. Informe o líquido em Ajustes.':'Salário líquido cadastrado; confira com o contracheque.'} Faturas parciais e despesas não informadas podem alterar a sobra projetada.</p>`}
+
+/* ---------- relatório diário ---------- */
+function dailyReport(reveal=false){
+  const today=localDate(),start=today.slice(0,7)+'-01';
+  const rows=db.entries
+    .filter(e=>e.type==='expense'&&(e.method!=='direct'||e.settled))
+    .map(e=>({...e,reportDate:e.method==='direct'?(e.actualDate||e.date):e.date}))
+    .filter(e=>e.reportDate>=start&&e.reportDate<=today)
+    .sort((a,b)=>a.reportDate.localeCompare(b.reportDate)||a.month.localeCompare(b.month));
+  const direct=sum(rows.filter(e=>e.method==='direct')),credit=sum(rows.filter(e=>e.method!=='direct'));
+  const value=n=>reveal?esc(cash(n)):money(n);
+  return `<header class="report-cover"><p>Meu Financeiro</p><h2>Relatório diário de gastos</h2><p>${dateLabel(start)} a ${dateLabel(today)}</p></header>
+  <div class="report-summary"><span>Total de gastos</span><strong>${value(direct+credit)}</strong></div>
+  <div class="lines">${kv('Gastos diretos confirmados',value(direct))}${kv('Compras no cartão',value(credit))}</div>
+  <h3>Gastos do período</h3>
+  ${rows.length?`<table><thead><tr><th scope="col">Data</th><th scope="col">Lançamento</th><th scope="col">Valor</th></tr></thead><tbody>${rows.map(e=>{
+    const method=e.method==='direct'?(e.channel||'Gasto direto'):(card(e.method)?.name||'Cartão');
+    const detail=e.part?` · Parcela ${e.part} · Fatura de ${monthLong(e.month)}`:'';
+    return `<tr><td>${dateLabel(e.reportDate)}</td><td><strong>${esc(e.desc)}</strong><br>${esc(e.category+' · '+method+detail)}</td><td>${value(e.amount)}</td></tr>`;
+  }).join('')}</tbody></table>`:'<p class="mini">Nenhum gasto registrado no período.</p>'}
+  <p class="mini" style="margin-top:10px">Gastos diretos pela data da confirmação. Compras no cartão pela data da compra, com as parcelas registradas. Pagamentos de fatura, valores informados sem detalhamento e gastos previstos ficam fora do total.</p>`;
+}
+function openDailyReport(){
+  if(locked)return;
+  openSheet(`<article class="report-doc">${dailyReport()}</article>`,
+    `<button type="button" class="btn" data-act="cancel">Fechar</button><button type="button" class="btn primary" data-act="print-report">${ico('download')}${ui.hide?'Salvar PDF com valores':'Salvar como PDF'}</button>`);
+}
+function clearPrintReport(){
+  document.documentElement.classList.remove('printing-report');
+  $('printReport').replaceChildren();
+}
+function printDailyReport(){
+  if(locked)return;
+  $('printReport').innerHTML=dailyReport(true);
+  document.documentElement.classList.add('printing-report');
+  window.print();
+}
+addEventListener('afterprint',clearPrintReport);
 
 /* ---------- linhas de lançamento ---------- */
 function entryStatus(e){if(e.method==='direct')return e.settled?(e.walletApplied?['No saldo','ok']:['Confirmado','']):['Previsto','wait'];return e.part?[e.part,'']:null}
@@ -1045,21 +1143,38 @@ return `<h1 class="page-title">Saldo</h1><div class="top-grid">${hero()}<section
 /* ---------- Lançar ---------- */
 function entriesPage(){const today=localDate(),date=month===today.slice(0,7)?today:month+'-01',list=byMonth(month).slice().sort((a,b)=>b.date.localeCompare(a.date));
 return `<h1 class="page-title">Lançar</h1><p class="page-sub">Gastos no Pix ou débito, compras no cartão e receitas extras.</p>
-<div class="split entries"><section class="panel form-panel"><form id="entryForm" autocomplete="off" novalidate><div class="seg wide" role="radiogroup" aria-label="Tipo de lançamento"><label><input type="radio" name="type" value="expense" checked>Despesa</label><label><input type="radio" name="type" value="income">Receita extra</label></div>
+<div class="split entries"><section class="panel form-panel"><form id="entryForm" autocomplete="off" novalidate><div class="seg wide" role="radiogroup" aria-label="Tipo de lançamento"><label><input type="radio" name="type" value="expense" checked>Despesa</label><label><input type="radio" name="type" value="income">Receita</label></div>
 <label class="amount-field" style="margin-top:14px"><b>R$</b><input name="amount" id="amount" type="number" min="0.01" step="0.01" required placeholder="0,00" inputmode="decimal" aria-label="Valor total"></label>
-<div class="form-grid" style="margin-top:16px"><label class="field wide"><span>Descrição</span><input name="desc" id="desc" required maxlength="150" placeholder="Ex.: padaria, energia, Pix recebido"></label><label class="field" id="methodLabel"><span>Forma de pagamento</span><select name="method" id="method">${opts([['direct','Sem cartão'],...db.cards.map(c=>[c.id,c.name])],'direct')}</select></label><label class="field" id="channelLabel"><span>Meio utilizado</span><select name="channel" id="channel">${opts(channels.map(x=>[x,x]),'Pix')}</select></label><label class="field" id="partsLabel"><span>Parcelas</span><input name="parts" id="parts" type="number" min="1" max="60" value="1" required inputmode="numeric"></label><label class="field"><span>Categoria</span><select name="category">${opts(categories.map(c=>[c,c]),'Outros')}</select></label><label class="field"><span>Data</span><input name="date" id="entryDate" type="date" value="${date}" required></label><label class="field wide"><span>Mês de cobrança</span><input name="first" id="first" type="month" required></label></div>
+<div class="form-grid" style="margin-top:16px"><label class="field wide"><span>Descrição</span><input name="desc" id="desc" required maxlength="150" placeholder="Ex.: padaria, energia, Pix recebido"></label><label class="field" id="methodLabel"><span>Forma de pagamento</span><select name="method" id="method">${opts([['direct','Sem cartão'],...db.cards.map(c=>[c.id,c.name])],'direct')}</select></label><label class="field" id="channelLabel"><span>Meio utilizado</span><select name="channel" id="channel">${opts(channels.map(x=>[x,x]),'Pix')}</select></label><label class="field" id="partsLabel"><span>Parcelas</span><input name="parts" id="parts" type="number" min="1" max="60" value="1" required inputmode="numeric"></label><label class="field"><span>Categoria</span><select name="category">${opts(categories.map(c=>[c,c]),'Outros')}</select></label><label class="field"><span>Data</span><input name="date" id="entryDate" type="date" value="${date}" required></label><label class="field wide"><span>Mês de cobrança</span><input name="first" id="first" type="month" required></label><label class="field wide" id="repeatLabel" hidden><span>Repetir receita</span><select name="repeat" id="incomeRepeat" disabled>${opts([['1','Uma vez'],...Array.from({length:11},(_,i)=>[String(i+2),(i+2)+' meses'])],'1')}</select></label></div>
 <div id="cashFields" style="margin-top:6px"><label class="check"><input type="checkbox" name="settled" id="settled" checked>Já aconteceu (pago ou recebido)</label><label class="check"><input type="checkbox" name="apply" id="apply">Atualizar o saldo real com este valor</label><p class="mini">Marque só se o valor ainda não estiver refletido no saldo informado.</p></div>
 <p id="preview" class="preview" aria-live="polite"></p><button class="btn primary block" type="submit">${ico('check')}Salvar lançamento</button></form></section>
 <section class="sec history"><div class="sec-head"><h2>Histórico de ${esc(monthLong(month))}</h2><span class="muted">${list.length} ${list.length===1?'registro':'registros'}</span></div><div class="panel" style="padding-block:6px">${list.length?groupByDate(list):empty('Nenhum lançamento neste mês.')}</div></section></div>`}
-function updatePreview(reset=true){const f=$('entryForm');if(!f)return;const t=f.elements.type.value,d=$('entryDate').value;let c=card($('method').value);if(t==='income'){$('method').value='direct';c=null}const isCard=t==='expense'&&!!c;$('methodLabel').hidden=t==='income';$('parts').disabled=!isCard;$('partsLabel').hidden=!isCard;$('channelLabel').hidden=isCard;$('cashFields').hidden=isCard;if(!isCard)$('parts').value=1;if(reset&&d)$('first').value=isCard?cycle(c,d):d.slice(0,7);const future=d>localDate();$('settled').disabled=future;if(future)$('settled').checked=false;$('apply').disabled=isCard||future||!$('settled').checked||db.wallet.base===null;if($('apply').disabled)$('apply').checked=false;previewText()}
-function previewText(){const f=$('entryForm');if(!f)return;const t=f.elements.type.value,c=card($('method').value),isCard=t==='expense'&&!!c,parts=Number($('parts').value||1),amt=Number($('amount').value||0);let txt=isCard?'O mês da fatura é estimado; ajuste se precisar. O saldo real não muda agora.':db.wallet.base===null?'Informe seu saldo na aba Saldo para acompanhar o caixa real.':'O lançamento entra no orçamento e só altera o saldo se você marcar a opção acima.';if(isCard&&parts>1&&amt>0)txt=`${parts}× de ${cash(Math.floor(Math.round(amt*100)/parts)/100)}. `+txt;$('preview').textContent=txt}
+function updatePreview(reset=true){const f=$('entryForm');if(!f)return;const t=f.elements.type.value,d=$('entryDate').value;let c=card($('method').value);if(t==='income'){$('method').value='direct';c=null}const isCard=t==='expense'&&!!c;$('repeatLabel').hidden=t!=='income';$('incomeRepeat').disabled=t!=='income';$('methodLabel').hidden=t==='income';$('parts').disabled=!isCard;$('partsLabel').hidden=!isCard;$('channelLabel').hidden=isCard;$('cashFields').hidden=isCard;if(!isCard)$('parts').value=1;if(reset&&d)$('first').value=isCard?cycle(c,d):d.slice(0,7);const future=d>localDate();$('settled').disabled=future;if(future)$('settled').checked=false;$('apply').disabled=isCard||future||!$('settled').checked||db.wallet.base===null;if($('apply').disabled)$('apply').checked=false;previewText()}
+function previewText(){const f=$('entryForm');if(!f)return;const t=f.elements.type.value,c=card($('method').value),isCard=t==='expense'&&!!c,parts=Number($('parts').value||1),amt=Number($('amount').value||0);let txt=isCard?'O mês da fatura é estimado; ajuste se precisar. O saldo real não muda agora.':db.wallet.base===null?'Informe seu saldo na aba Saldo para acompanhar o caixa real.':'O lançamento entra no orçamento e só altera o saldo se você marcar a opção acima.';const repeat=Number($('incomeRepeat').value);
+if(t==='income'&&repeat>1)txt=`${repeat} receitas mensais${amt>0?' de '+cash(amt):''}, incluindo a primeira. As repetições ficam previstas.`;
+if(isCard&&parts>1&&amt>0)txt=`${parts}× de ${cash(Math.floor(Math.round(amt*100)/parts)/100)}. `+txt;$('preview').textContent=txt}
 function submitEntry(form){const f=new FormData(form),type=f.get('type'),method=type==='income'?'direct':f.get('method'),parts=method==='direct'?1:Number(f.get('parts')||1),cents=Math.round(+f.get('amount')*100),base=Math.floor(cents/parts),extra=cents%parts,first=f.get('first'),desc=(f.get('desc')||'').trim();
  if(!desc){toast('Escreva uma descrição para o lançamento.',{tone:'bad',icon:'alert'});$('desc').focus();return}
  if(!(cents>0)||cents<parts){toast(cents>0?'O valor é pequeno demais para o número de parcelas.':'Informe um valor maior que zero.',{tone:'bad',icon:'alert'});$('amount').focus();return}
  if(!form.reportValidity())return;
- const ids=[];for(let i=0;i<parts;i++){const id=uid();ids.push(id);db.entries.push({id,type,method,desc,amount:(base+(i<extra?1:0))/100,date:f.get('date'),category:f.get('category'),month:offset(first,i),part:parts>1?`${i+1}/${parts}`:'',...(method==='direct'?{channel:f.get('channel'),settled:f.get('settled')==='on'&&f.get('date')<=localDate(),actualDate:f.get('settled')==='on'&&f.get('date')<=localDate()?f.get('date'):null,walletApplied:db.wallet.base!==null&&f.get('apply')==='on'&&f.get('settled')==='on'&&f.get('date')<=localDate()}:{})})}
+ const repeat=type==='income'?Number(f.get('repeat')):1;
+ const date=f.get('date'),today=localDate(),ids=[];
+ for(let i=0;i<Math.max(parts,repeat);i++){
+   const id=uid(),entryMonth=offset(first,i),dateMonth=offset(date.slice(0,7),i);
+   const entryDate=repeat>1?dateMonth+'-'+fmt(Math.min(Number(date.slice(8)),last(dateMonth))):date;
+   const settled=i===0&&f.get('settled')==='on'&&entryDate<=today;
+   db.entries.push({
+     id,type,method,desc,amount:(base+(i<extra?1:0))/100,date:entryDate,
+     category:f.get('category'),month:entryMonth,part:parts>1?`${i+1}/${parts}`:'',
+     ...(method==='direct'?{
+       channel:f.get('channel'),settled,actualDate:settled?entryDate:null,
+       walletApplied:settled&&db.wallet.base!==null&&f.get('apply')==='on'
+     }:{})
+   });
+   ids.push(id);
+ }
  ids.forEach(i=>fresh.add(i));const moved=first!==month,dir=first>month?'next':'prev';month=first;save();buzz();
- const c=card(method);toast(c?(parts>1?`${parts} parcelas salvas a partir de ${monthName(first)}`:`Compra salva na fatura de ${monthName(first)}`):type==='income'?'Receita salva':'Gasto salvo');
+ const c=card(method);toast(c?(parts>1?`${parts} parcelas salvas a partir de ${monthName(first)}`:`Compra salva na fatura de ${monthName(first)}`):type==='income'?(repeat>1?`${repeat} receitas mensais salvas`:'Receita salva'):'Gasto salvo');
  if(moved)swap(dir,render);else render()}
 
 /* ---------- Cartões ---------- */
@@ -1121,6 +1236,9 @@ let rowsFrame=0;const refreshRows=()=>{cancelAnimationFrame(rowsFrame);rowsFrame
 
 /* ---------- eventos ---------- */
 const ACT={
+ sidebar:()=>{ui.sidebarHidden=!ui.sidebarHidden;saveUI();updateSidebar()},
+ 'daily-report':()=>openDailyReport(),
+ 'print-report':()=>printDailyReport(),
  statement:(b,id)=>card(id)&&go({tab:'Cartões',detail:id},'fwd'),
  backcards:()=>{if(history.state?.d===2)history.back();else go({tab:'Cartões'},'back')},
  'statement-prev':()=>setMonth(offset(month,-1)),'statement-next':()=>setMonth(offset(month,1)),'statement-month':b=>setMonth(b.dataset.month),
@@ -1144,7 +1262,7 @@ const ACT={
 };
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.tab){e.preventDefault();go({tab:b.dataset.tab},'tab');return}const a=b.dataset.act;if(!a||!ACT[a])return;e.preventDefault();const id=b.dataset.id;ACT[a](b,id,id!==undefined?card(id):undefined)});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='cardImgInput'){processCardImage(t.files[0]);t.value='';return}if(t.id==='statementFilter'){detailFilter=t.value;refreshRows();return}if(t.id==='month'){if(t.value)setMonth(t.value);return}if(t.id==='hideToggle'){setHide(t.checked);return}if(t.name==='type'&&t.form?.id==='entryForm'){updatePreview(true);return}if(['method','entryDate','settled'].includes(t.id))updatePreview(t.id!=='settled')});
-document.addEventListener('input',e=>{const id=e.target.id;if(id==='statementSearch'){detailQuery=e.target.value;refreshRows()}else if(id==='amount'||id==='parts')previewText()});
+document.addEventListener('input',e=>{const id=e.target.id;if(id==='statementSearch'){detailQuery=e.target.value;refreshRows()}else if(id==='amount'||id==='parts'||id==='incomeRepeat')previewText()});
 document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDefault();tryLogin(e.target);return}if(e.target.id==='entryForm'){e.preventDefault();submitEntry(e.target)}else if(e.target.id==='settingsForm'){e.preventDefault();let f=new FormData(e.target);db.gross=+f.get('gross');db.net=f.get('net')===''?null:+f.get('net');db.payday=+f.get('payday');save();render();buzz();toast('Renda salva')}});
 $('import').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let x;try{x=JSON.parse(await f.text())}catch(err){x=null}if(x&&x.format==='mcf-protegido'&&x.data){importProtected(x);return}if(!x||!validData(x)){toast('Arquivo de backup inválido. Escolha um JSON exportado por este app.',{tone:'bad',icon:'alert',ms:5000});return}confirmImport(x)});
 let topScrolled=false;addEventListener('scroll',()=>{const s=scrollY>4;if(s!==topScrolled){topScrolled=s;$('topbar').classList.toggle('scrolled',s)}},{passive:true});
@@ -1246,14 +1364,14 @@ setInterval(()=>{if(document.visibilityState==='visible'&&cloudOn()&&!locked)syn
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudOn()&&!locked&&Date.now()-syncState.at>20000)syncNow()});
 
 /* ---------- início ---------- */
-applyTheme();setWaves();buildNav();setHide(ui.hide);
+applyTheme();setWaves();buildNav();updateSidebar();setHide(ui.hide);
 {const st=history.state;if(st&&typeof st.d==='number'&&ORDER.includes(st.tab)){tab=st.tab;detailId=st.detail&&card(st.detail)?st.detail:null}else history.replaceState({d:0,tab:'Painel',detail:null},'')}
 if(locked){document.documentElement.classList.add('is-locked');tryAutoUnlock().then(ok=>{if(ok)unlockUI();else showLogin()})}else{save();render();onUnlocked()}
 if(recovered!==null)setTimeout(()=>toast('Os dados salvos estavam em formato inválido. Uma cópia foi guardada e o app abriu com os dados iniciais. Importe um backup em Ajustes.',{tone:'bad',icon:'alert',ms:9000}),600);
 
 </script>
 <script>
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=120',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=121',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
 </script>
 </body>
 </html>
