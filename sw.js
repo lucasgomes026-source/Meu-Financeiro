@@ -1,4 +1,4 @@
-const CACHE='mcf-android-v122';
+const CACHE='mcf-android-v123';
 const PAGES=['index.html','financeiro-v71.html'];
 const ASSETS=['./index.html','./financeiro-v71.html','./config.js','./manifest.webmanifest','./manifest-v72.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-192.png','./icon-maskable-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
