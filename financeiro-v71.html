@@ -963,7 +963,6 @@ html.hide-values .trend-plot,html.hide-values .trend-category-bar{opacity:0}
 }
 
 /* Conta */
-.account-layout{display:grid;gap:14px}
 .account-card{
   position:relative;isolation:isolate;overflow:hidden;display:grid;align-content:start;gap:16px;
   min-width:0;padding:clamp(16px,4vw,26px);border-radius:25px;color:#fff;
@@ -984,6 +983,18 @@ html.hide-values .trend-plot,html.hide-values .trend-category-bar{opacity:0}
 .account-value{font:700 clamp(31px,7vw,51px)/1.08 var(--display);min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 .account-value.account-empty{font-size:clamp(24px,5vw,32px)}
 .account-updated{font-size:13px;color:#d7f2e8;margin-top:6px}
+.account-caption{margin:0 0 5px;color:#d7f2e8;font-size:13px;font-weight:700}
+.account-card .account-adjust{justify-self:start;min-height:30px;padding:0 2px;text-align:left}
+.account-projection{background:#102d27a8;border:1px solid #d6fff131;border-radius:16px;padding:12px 14px;min-width:0}
+.account-projection h2{font-size:13px;color:#d7f2e8;margin:0 0 8px}
+.account-projection-values{display:flex;flex-wrap:wrap;gap:8px 16px}
+.account-projection-values div{flex:1 1 120px;min-width:0}
+.account-projection-values div>span,.account-projection-values strong{display:block}
+.account-projection-values div>span{font-size:12px;color:#d7f2e8}
+.account-projection-values strong{font-size:17px;overflow-wrap:anywhere}
+.account-projection details{margin-top:8px;color:#d7f2e8;font-size:12px}
+.account-projection summary{cursor:pointer}
+.account-projection p{margin:5px 0 0}
 .account-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .account-card .btn{min-height:44px;padding:8px;font-size:14px;background:#fff1;color:#fff;border:1px solid #ffffff54}
 .account-card .btn.primary{background:#d9f8e7;color:#123e34;border-color:transparent}
@@ -997,10 +1008,7 @@ html.hide-values .trend-plot,html.hide-values .trend-category-bar{opacity:0}
 .account-extract{scroll-margin-top:82px}
 .account-extract:focus-visible{outline:2px solid var(--primary);outline-offset:5px;border-radius:6px}
 .account-details{display:grid;gap:12px}
-.account-home-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.account-home-head .link{color:#e2f8ed}
 @media(min-width:780px){
-  .account-layout{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
   .account-details{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
@@ -1047,7 +1055,7 @@ html.hide-values .trend-plot,html.hide-values .trend-category-bar{opacity:0}
 <script>
 'use strict';
 /* Meu Financeiro 12.0. Ícones: Lucide (ISC). Fonte: fonte do sistema (SF Pro no iPhone) ou Inter (SIL OFL 1.1). */
-const KEY='mcf-v1',UIKEY='mcf-ui',LOCKKEY='mcf-lock',VERSION='12.4';
+const KEY='mcf-v1',UIKEY='mcf-ui',LOCKKEY='mcf-lock',VERSION='12.5';
 const $=id=>document.getElementById(id);
 const BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const BRL0=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
@@ -1056,7 +1064,7 @@ const cashShort=n=>BRL0.format(Number(n||0));
 const money=(n,cls='',attrs='')=>`<span class="money ${cls}"${attrs}>${cash(n)}</span>`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>String(n).padStart(2,'0');
-const localDate=()=>{let d=new Date();return `${d.getFullYear()}-${fmt(d.getMonth()+1)}-${fmt(d.getDate())}`};
+const localDate=(d=new Date())=>{return `${d.getFullYear()}-${fmt(d.getMonth()+1)}-${fmt(d.getDate())}`};
 const offset=(m,n)=>{let [y,a]=m.split('-').map(Number),d=new Date(y,a-1+n,1);return `${d.getFullYear()}-${fmt(d.getMonth()+1)}`};
 const last=m=>{let[y,a]=m.split('-').map(Number);return new Date(y,a,0).getDate()};
 const dateLabel=d=>d?d.split('-').reverse().join('/'):'—';
@@ -1149,6 +1157,42 @@ const closeDate=(c,m)=>{let cm=c.close>=c.due?offset(m,-1):m;return cm+'-'+fmt(M
 const dueDate=(c,m)=>m+'-'+fmt(Math.min(c.due,last(m)));
 const bestDate=(c,m)=>{let d=closeDate(c,offset(m,1)),[y,mo,da]=d.split('-').map(Number),t=new Date(y,mo-1,da+1);return `${t.getFullYear()}-${fmt(t.getMonth()+1)}-${fmt(t.getDate())}`};
 function balance(){if(db.wallet.base===null)return null;return Math.round((db.wallet.base+db.entries.filter(e=>e.method==='direct'&&e.settled&&e.walletApplied).reduce((s,e)=>s+(e.type==='income'?1:-1)*e.amount,0)-Object.values(db.wallet.payments).reduce((s,v)=>s+v,0))*100)/100;}
+function cashProjection(target){
+  const today=localDate(),current=today.slice(0,7),available=balance();
+  if(available===null||target<current)return null;
+
+  const fixedIncome=db.net??db.gross;
+  const payday=current+'-'+fmt(Math.min(db.payday,last(current)));
+  const monthIndex=m=>Number(m.slice(0,4))*12+Number(m.slice(5,7));
+  const monthsAhead=monthIndex(target)-monthIndex(current);
+  // A data de recebimento do mês em curso só entra se ainda estiver por vir.
+  const budgetSalary=(monthsAhead>0&&payday>today?fixedIncome:0)+fixedIncome*Math.max(0,monthsAhead-1);
+  let opening=available+budgetSalary;
+  let change=monthsAhead===0&&payday<=today?0:fixedIncome;
+
+  for(const e of db.entries){
+    if(e.method!=='direct'||e.settled||e.month<current||e.month>target)continue;
+    const amount=e.type==='income'?e.amount:-e.amount;
+    if(e.month===target)change+=amount;
+    else opening+=amount;
+  }
+
+  const invoiceMonths=new Set([...M().byM.keys(),...Object.keys(db.overrides).map(key=>key.split('|')[1])]);
+  for(const m of invoiceMonths){
+    if(!m||m<current||m>target)continue;
+    const owed=openBills(m);
+    if(m===target)change-=owed;
+    else opening-=owed;
+  }
+  return {opening:Math.round(opening*100)/100,closing:Math.round((opening+change)*100)/100};
+}
+function openBills(m){
+  return db.cards.reduce((total,c)=>total+(paid(c.id,m)?0:bill(c.id,m)),0);
+}
+function walletReferenceDate(){
+  const date=new Date(db.wallet.asOf);
+  return db.wallet.asOf&&!Number.isNaN(+date)?localDate(date):localDate();
+}
 function statementGroup(e){const i=e.desc.indexOf(' | ');if(i>0)return e.desc.slice(0,i);return cardEntries(e.method,e.month).some(x=>x.desc.indexOf(' | ')>0)?'Outros lançamentos':''}
 function statementName(e){const g=statementGroup(e);return g&&e.desc.startsWith(g+' | ')?e.desc.slice(g.length+3):e.desc;}
 
@@ -1190,8 +1234,6 @@ const cardTile=c=>{const u=cardImg(c);return u?`<span class="tile img" style="ba
 let pendingImg;
 async function processCardImage(file){if(!file)return;if(!/^image\//.test(file.type))return fail('Escolha um arquivo de imagem.');const sub=$('editForm').querySelector('[type=submit]');if(sub)sub.disabled=true;try{const bmp=await createImageBitmap(file),W=640,H=404,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),k=Math.max(W/bmp.width,H/bmp.height),w=bmp.width*k,h=bmp.height*k;g.drawImage(bmp,(W-w)/2,(H-h)/2,w,h);bmp.close?.();let url=cv.toDataURL('image/webp',.8);if(!url.startsWith('data:image/webp'))url=cv.toDataURL('image/jpeg',.82);pendingImg=url;const pv=$('cardImgPrev');if(pv){pv.style.backgroundImage=`url(${url})`;pv.innerHTML=''}}catch(e){fail('Não foi possível ler esta imagem. Tente JPG ou PNG.')}finally{if(sub)sub.disabled=false}}
 const vtName=id=>'c-'+String(id).replace(/[^A-Za-z0-9_-]/g,'_');
-let _g=null;
-function guilloche(){if(_g)return _g;let p='';const ring=(N,R,A,K,pts,ph)=>{for(let i=0;i<N;i++){const rot=i*2*Math.PI/(N*K);let d='';for(let j=0;j<pts;j++){const t=j/pts*2*Math.PI,r=R+A*Math.sin(K*t)+A*.28*Math.sin(3*K*t+ph+i*.5),x=170+r*Math.cos(t+rot),y=170+r*Math.sin(t+rot);d+=(j?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}p+=`<path pathLength="1" d="${d}Z"/>`}};ring(16,118,20,9,150,0);ring(10,66,13,6,96,1.3);return _g=`<svg class="guilloche" viewBox="0 0 340 340" aria-hidden="true">${p}</svg>`}
 function setWaves(){let s='';for(let i=0;i<10;i++){let d='';for(let x=0;x<=220;x+=5){const y=6+i*12+5*Math.sin(x/220*4*Math.PI+i*2*Math.PI/10);d+=(x?'L':'M')+x+' '+y.toFixed(2)}s+=`<path d="${d}"/>`}const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="220" height="120" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".8">${s}</svg>`;document.documentElement.style.setProperty('--waves',`url("data:image/svg+xml,${encodeURIComponent(svg)}")`)}
 
 /* ---------- avisos ---------- */
@@ -1208,22 +1250,19 @@ function ask(title,text,{ok='Confirmar',danger=false}={}){return new Promise(res
 for(const d of [$('edit'),$('ask')]){d.addEventListener('cancel',e=>{e.preventDefault();closeSheet(d)});d.addEventListener('close',()=>{if(!$('edit').open&&!$('ask').open)document.documentElement.classList.remove('sheet-open')})}
 $('edit').addEventListener('click',e=>{if(e.target===$('edit'))closeSheet()});
 
-/* ---------- herói ---------- */
-function hero(){const b=balance();return `<section class="hero">${guilloche()}<div class="account-home-head"><p class="hero-label">Disponível hoje</p><button type="button" class="link" data-tab="Caixa">Ver conta${ico('right')}</button></div><div class="hero-amount ${b===null?'none':''}">${b===null?'Saldo não informado':money(b,'',!launched?` data-count="${b}"`:'')}</div><p class="hero-meta">${db.wallet.asOf?'Saldo informado em '+stamp(db.wallet.asOf):'Informe quanto você tem hoje para acompanhar o caixa real.'}</p><div class="btn-row"><button class="btn primary" data-act="balance">${ico('scale')}${b===null?'Informar saldo':'Ajustar saldo'}</button><button class="btn" data-act="quick">${ico('plus')}Novo gasto</button></div><p class="hero-foot">Compras no crédito só reduzem o caixa quando você registra o pagamento da fatura no saldo.</p></section>`}
-
 /* ---------- Início ---------- */
 function dashboard(){
-  const inc=income(month),sp=spending(month),openBills=db.cards.filter(c=>!paid(c.id,month));
+  const inc=income(month),sp=spending(month);
   const cards=db.cards.map(c=>`<button type="button" class="home-card" data-act="statement" data-id="${esc(c.id)}">
     <span class="home-card-icon">${ico('card')}</span><span class="home-card-name">${esc(c.name)}</span>
     <span class="mini">${paid(c.id,month)?'Fatura paga':'Vence '+dateLabel(dueDate(c,month))}</span>
     <span class="home-card-amount">${money(bill(c.id,month))}${ico('right')}</span></button>`).join('');
   return `<div class="home-title"><div><p>Meu Financeiro</p><h1 class="page-title">Sua visão geral</h1></div></div>
-  <div class="home-overview">${hero()}
+  <div class="home-overview">${accountCard()}
     <section class="home-summary" aria-label="Orçamento de ${esc(monthLong(month))}">
       ${stat('Receitas previstas',inc)}${stat('Despesas previstas',sp)}
       ${stat('Sobra do orçamento',inc-sp,'',inc>=sp?'good':'bad')}
-      ${stat('Faturas em aberto',openBills.reduce((total,c)=>total+bill(c.id,month),0))}
+      ${stat('Faturas em aberto',openBills(month))}
     </section>
   </div>
   <section class="sec"><div class="sec-head"><h2>Meus cartões</h2><button class="link" data-tab="Cartões">Ver cartões${ico('right')}</button></div>
@@ -1231,7 +1270,7 @@ function dashboard(){
   </section>
   <section class="sec"><div class="sec-head"><h2>Atalhos</h2></div><div class="home-shortcuts">
     <button class="home-shortcut" data-act="quick">${ico('plus')}Novo gasto</button>
-    <button class="home-shortcut" data-tab="Caixa">${ico('wallet')}Saldo</button>
+    <button class="home-shortcut" data-act="account-extract">${ico('wallet')}Extrato</button>
     <button class="home-shortcut" data-tab="Calendário">${ico('calendar')}Agenda</button>
     <button class="home-shortcut" data-act="daily-report">${ico('download')}Relatório PDF</button>
   </div></section>
@@ -1264,7 +1303,7 @@ function trendKpi(label,value,cls=''){
 }
 function trendCash(todayMonth){
   const cashNow=balance();
-  const open=db.cards.filter(c=>!paid(c.id,todayMonth)).reduce((n,c)=>n+bill(c.id,todayMonth),0);
+  const open=openBills(todayMonth);
   const direct=sum(expenses(todayMonth).filter(e=>e.method==='direct'&&!e.settled));
   const after=cashNow===null?null:cashNow-open-direct;
   return `<section class="panel trend-panel"><div class="panel-head"><div><h3>Caixa de hoje</h3><p>${esc(cap(monthLong(todayMonth)))}</p></div>
@@ -1294,6 +1333,7 @@ function trends(){
   const rows=Array.from({length:trendRange},(_,i)=>budgetRow(offset(reference,trendMode==='forecast'?i:i-trendRange+1),todayMonth));
   const selected=rows.find(r=>r.m===trendSelected)||rows[trendMode==='forecast'?0:rows.length-1];
   const previous=budgetRow(offset(selected.m,-1),todayMonth);
+  const cash=trendMode==='forecast'?cashProjection(selected.m):null;
   const comparable=previous.recorded&&selected.recorded;
   const delta=selected.sp-previous.sp;
   const deltaPercent=comparable&&previous.sp>0?Math.round(delta/previous.sp*100):null;
@@ -1320,6 +1360,7 @@ function trends(){
       ${trendKpi('Variação de despesas ante o mês anterior',comparable?money(delta)+(deltaPercent===null?'':` <small class="money">(${deltaPercent>0?'+':''}${deltaPercent}%)</small>`):'—',comparable&&delta>0?'bad':'')}
       ${asPeriod}
       ${trendMode==='forecast'?trendKpi('Sobra acumulada da projeção',future.length?money(future.reduce((n,r)=>n+r.net,0)):'—'):''}
+      ${cash?trendKpi('Saldo previsto no fim do mês',money(cash.closing),cash.closing<0?'bad':'good'):''}
     </div>
     ${deficits.length?`<p class="note warn" style="margin-top:10px">${ico('alert')}<span>Primeiro déficit previsto em ${esc(monthLong(deficits[0].m))}: ${money(-deficits[0].net)}.</span></p>`:''}
     <details class="trend-method"><summary>Como os valores são calculados</summary><p>A sobra compara receitas e despesas do orçamento. A renda fixa usa o salário configurado hoje. Meses anteriores sem registros ficam em branco. Projeções incluem somente valores cadastrados.</p></details>
@@ -1378,23 +1419,33 @@ function accountPrivacy(){
   return `<button class="account-eye" type="button" data-act="privacy" aria-pressed="${ui.hide}" aria-label="${label}" title="${label}">${ico(ui.hide?'eyeoff':'eye')}</button>`;
 }
 function accountCard(){
-  const b=balance();
-  return `<section class="account-card" aria-label="Saldo da conta">
+  const b=balance(),current=localDate().slice(0,7),projection=cashProjection(month);
+  return `<section class="account-card" aria-label="Conta">
     <div class="account-top">
-      <span class="account-badge">${ico('wallet')}Saldo da conta</span>
+      <span class="account-badge">${ico('wallet')}Conta</span>
       <button type="button" class="account-link" data-act="account-extract">Ver extrato${ico('right')}</button>
     </div>
     <div class="account-balance">
       <div>
+        <p class="account-caption">Disponível hoje</p>
         <div class="account-value${b===null?' account-empty':''}">${b===null?'Saldo não informado':money(b)}</div>
         <p class="account-updated">${db.wallet.asOf?'Referência em '+stamp(db.wallet.asOf):'Informe quanto você tem disponível hoje.'}</p>
       </div>
       ${b===null?'':accountPrivacy()}
     </div>
-    <div class="account-actions">
-      <button type="button" class="btn primary" data-act="balance">${b===null?'Informar saldo':'Ajustar saldo'}</button>
-      <button type="button" class="btn" data-act="quick">${ico('plus')}Novo gasto</button>
-    </div>
+    ${b===null?'':`<div class="account-actions">
+      <button type="button" class="btn primary" data-act="cash-entry" data-type="income">Adicionar dinheiro</button>
+      <button type="button" class="btn" data-act="cash-entry" data-type="expense">Retirar dinheiro</button>
+    </div>`}
+    <button type="button" class="account-link account-adjust" data-act="balance">${b===null?'Informar saldo':'Ajustar saldo'}</button>
+    ${projection?`<section class="account-projection" aria-label="Projeção de caixa">
+      <h2>${esc(cap(monthLong(month)))} · Projeção de caixa</h2>
+      <div class="account-projection-values">
+        ${month>current?`<div><span>Saldo previsto no início</span><strong>${money(projection.opening)}</strong></div>`:''}
+        <div><span>Saldo previsto no fim</span><strong>${money(projection.closing)}</strong></div>
+      </div>
+      <details><summary>Como calculamos</summary><p>Partimos do saldo de hoje e somamos as entradas previstas, incluindo o salário dos próximos meses. Descontamos gastos diretos a confirmar e faturas em aberto a partir deste mês. O salário do mês atual entra se o dia previsto ainda estiver por vir.</p></details>
+    </section>`:''}
   </section>`;
 }
 function walletPage(){
@@ -1405,24 +1456,21 @@ function walletPage(){
   const maxChannel=Math.max(1,...channelsUsed.map(([,amount])=>amount));
   const payments=Object.entries(db.wallet.payments);
   const filtered=accountFilter==='all'?rows:rows.filter(e=>e.type===accountFilter);
-  return `<div class="home-title"><div><p>Meu Financeiro</p><h1 class="page-title">Conta</h1></div></div>
-  <div class="account-layout">
-    ${accountCard()}
-    <section class="account-flows" aria-label="Fluxo do mês">
+  return `<div class="home-title"><div><p>Meu Financeiro</p><h1 class="page-title">Extrato da conta</h1></div></div>
+  <section class="account-flows" aria-label="Fluxo do mês">
       <h2 class="account-period">${esc(cap(monthLong(month)))} · Fora do cartão</h2>
       <div class="account-flow-tiles">${stat('Entradas confirmadas',inflow,'','good')}${stat('Saídas confirmadas',outflow)}</div>
-    </section>
-  </div>
+  </section>
   <section class="sec"><div class="sec-head"><h2>Atalhos da conta</h2></div>
     <div class="home-shortcuts">
-      <button type="button" class="home-shortcut" data-act="account-income">${ico('in')}Nova receita</button>
+      <button type="button" class="home-shortcut" data-act="cash-entry" data-type="income">${ico('in')}Nova receita</button>
       <button type="button" class="home-shortcut" data-tab="Cartões">${ico('card')}Cartões</button>
       <button type="button" class="home-shortcut" data-tab="Tendências">${ico('trend')}Tendências</button>
       <button type="button" class="home-shortcut" data-act="daily-report">${ico('download')}Relatório PDF</button>
     </div>
   </section>
   <section class="sec account-extract" id="accountExtract" tabindex="-1" aria-labelledby="accountExtractTitle">
-    <div class="sec-head"><h2 id="accountExtractTitle">Extrato da conta</h2><span class="mini">${filtered.length} ${filtered.length===1?'lançamento':'lançamentos'}</span></div>
+    <div class="sec-head"><h2 id="accountExtractTitle">Movimentações</h2><span class="mini">${filtered.length} ${filtered.length===1?'lançamento':'lançamentos'}</span></div>
     <div class="seg account-filter" role="group" aria-label="Filtrar extrato">
       ${[['all','Tudo'],['income','Entradas'],['expense','Saídas']].map(([key,label])=>`<button type="button" data-act="account-filter" data-filter="${key}" class="${accountFilter===key?'on':''}" aria-pressed="${accountFilter===key}">${label}</button>`).join('')}
     </div>
@@ -1454,11 +1502,34 @@ return `<h1 class="page-title">Lançar</h1><p class="page-sub">Gastos no Pix ou 
 <div class="split entries"><section class="panel form-panel"><form id="entryForm" autocomplete="off" novalidate><div class="seg wide" role="radiogroup" aria-label="Tipo de lançamento"><label><input type="radio" name="type" value="expense" checked>Despesa</label><label><input type="radio" name="type" value="income">Receita</label></div>
 <label class="amount-field" style="margin-top:14px"><b>R$</b><input name="amount" id="amount" type="number" min="0.01" step="0.01" required placeholder="0,00" inputmode="decimal" aria-label="Valor total"></label>
 <div class="form-grid" style="margin-top:16px"><label class="field wide"><span>Descrição</span><input name="desc" id="desc" required maxlength="150" placeholder="Ex.: padaria, energia, Pix recebido"></label><label class="field" id="methodLabel"><span>Forma de pagamento</span><select name="method" id="method">${opts([['direct','Sem cartão'],...db.cards.map(c=>[c.id,c.name])],'direct')}</select></label><label class="field" id="channelLabel"><span>Meio utilizado</span><select name="channel" id="channel">${opts(channels.map(x=>[x,x]),'Pix')}</select></label><label class="field" id="partsLabel"><span>Parcelas</span><input name="parts" id="parts" type="number" min="1" max="60" value="1" required inputmode="numeric"></label><label class="field"><span>Categoria</span><select name="category">${opts(categories.map(c=>[c,c]),'Outros')}</select></label><label class="field"><span>Data</span><input name="date" id="entryDate" type="date" value="${date}" required></label><label class="field wide"><span>Mês de cobrança</span><input name="first" id="first" type="month" required></label><label class="field wide" id="repeatLabel" hidden><span>Repetir receita</span><select name="repeat" id="incomeRepeat" disabled>${opts([['1','Uma vez'],...Array.from({length:11},(_,i)=>[String(i+2),(i+2)+' meses'])],'1')}</select></label></div>
-<div id="cashFields" style="margin-top:6px"><label class="check"><input type="checkbox" name="settled" id="settled" checked>Já aconteceu (pago ou recebido)</label><label class="check"><input type="checkbox" name="apply" id="apply">Atualizar o saldo real com este valor</label><p class="mini">Marque só se o valor ainda não estiver refletido no saldo informado.</p></div>
+<div id="cashFields" style="margin-top:6px"><label class="check"><input type="checkbox" name="settled" id="settled" checked>Já aconteceu (pago ou recebido)</label><label class="check"><input type="checkbox" name="apply" id="apply">Atualizar saldo disponível</label><p class="mini">Desmarque se o valor já estiver incluído no saldo informado.</p></div>
 <p id="preview" class="preview" aria-live="polite"></p><button class="btn primary block" type="submit">${ico('check')}Salvar lançamento</button></form></section>
 <section class="sec history"><div class="sec-head"><h2>Histórico de ${esc(monthLong(month))}</h2><span class="muted">${list.length} ${list.length===1?'registro':'registros'}</span></div><div class="panel" style="padding-block:6px">${list.length?groupByDate(list):empty('Nenhum lançamento neste mês.')}</div></section></div>`}
-function updatePreview(reset=true){const f=$('entryForm');if(!f)return;const t=f.elements.type.value,d=$('entryDate').value;let c=card($('method').value);if(t==='income'){$('method').value='direct';c=null}const isCard=t==='expense'&&!!c;$('repeatLabel').hidden=t!=='income';$('incomeRepeat').disabled=t!=='income';$('methodLabel').hidden=t==='income';$('parts').disabled=!isCard;$('partsLabel').hidden=!isCard;$('channelLabel').hidden=isCard;$('cashFields').hidden=isCard;if(!isCard)$('parts').value=1;if(reset&&d)$('first').value=isCard?cycle(c,d):d.slice(0,7);const future=d>localDate();$('settled').disabled=future;if(future)$('settled').checked=false;$('apply').disabled=isCard||future||!$('settled').checked||db.wallet.base===null;if($('apply').disabled)$('apply').checked=false;previewText()}
-function previewText(){const f=$('entryForm');if(!f)return;const t=f.elements.type.value,c=card($('method').value),isCard=t==='expense'&&!!c,parts=Number($('parts').value||1),amt=Number($('amount').value||0);let txt=isCard?'O mês da fatura é estimado; ajuste se precisar. O saldo real não muda agora.':db.wallet.base===null?'Informe seu saldo na aba Saldo para acompanhar o caixa real.':'O lançamento entra no orçamento e só altera o saldo se você marcar a opção acima.';const repeat=Number($('incomeRepeat').value);
+function updatePreview(reset=true){
+  const f=$('entryForm');
+  if(!f)return;
+  const type=f.elements.type.value,date=$('entryDate').value;
+  if(type==='income')$('method').value='direct';
+  const c=card($('method').value),isCard=type==='expense'&&!!c;
+  $('repeatLabel').hidden=type!=='income';
+  $('incomeRepeat').disabled=type!=='income';
+  $('methodLabel').hidden=type==='income';
+  $('parts').disabled=!isCard;
+  $('partsLabel').hidden=!isCard;
+  $('channelLabel').hidden=isCard;
+  $('cashFields').hidden=isCard;
+  if(!isCard)$('parts').value=1;
+  if(reset&&date)$('first').value=isCard?cycle(c,date):date.slice(0,7);
+
+  const today=localDate(),settled=$('settled'),apply=$('apply');
+  settled.disabled=date>today;
+  settled.checked=!settled.disabled&&settled.dataset.choice!=='no';
+  apply.disabled=isCard||!date||!settled.checked||db.wallet.base===null;
+  const defaultApply=date>=walletReferenceDate();
+  apply.checked=!apply.disabled&&(apply.dataset.choice?apply.dataset.choice==='yes':defaultApply);
+  previewText();
+}
+function previewText(){const f=$('entryForm');if(!f)return;const t=f.elements.type.value,c=card($('method').value),isCard=t==='expense'&&!!c,parts=Number($('parts').value||1),amt=Number($('amount').value||0);let txt=isCard?'O mês da fatura é estimado; ajuste se precisar. O saldo real não muda agora.':db.wallet.base===null?'Informe seu saldo no cartão Conta do Início.':$('apply').checked?'O lançamento atualiza o saldo disponível.':'O lançamento fica registrado no mês selecionado.';const repeat=Number($('incomeRepeat').value);
 if(t==='income'&&repeat>1)txt=`${repeat} receitas mensais${amt>0?' de '+cash(amt):''}, incluindo a primeira. As repetições ficam previstas.`;
 if(isCard&&parts>1&&amt>0)txt=`${parts}× de ${cash(Math.floor(Math.round(amt*100)/parts)/100)}. `+txt;$('preview').textContent=txt}
 function submitEntry(form){const f=new FormData(form),type=f.get('type'),method=type==='income'?'direct':f.get('method'),parts=method==='direct'?1:Number(f.get('parts')||1),cents=Math.round(+f.get('amount')*100),base=Math.floor(cents/parts),extra=cents%parts,first=f.get('first'),desc=(f.get('desc')||'').trim();
@@ -1517,8 +1588,8 @@ ${cloudOn()?'':`<section class="panel"><h3>Login neste aparelho</h3>${sec}</sect
 function editCard(c){pendingImg=undefined;const img=cardImg(c);dialog(`<h2 class="sheet-title">${c?'Editar cartão':'Novo cartão'}</h2><div class="form-grid"><label class="field wide"><span>Nome</span><input name="name" value="${esc(c?.name||'')}" required maxlength="70"></label><label class="field"><span>Limite (R$)</span><input name="limit" type="number" min="0" step=".01" value="${c?.limit||0}" required inputmode="decimal"></label><label class="field"><span>Cor</span><input name="color" type="color" value="${c?.color||'#81adff'}"></label><label class="field"><span>Dia de fechamento</span><input name="close" type="number" min="1" max="31" value="${c?.close||1}" required inputmode="numeric"></label><label class="field"><span>Dia de vencimento</span><input name="due" type="number" min="1" max="31" value="${c?.due||5}" required inputmode="numeric"></label><div class="field wide"><span>Imagem do cartão (opcional)</span><div class="img-pick"><div class="img-prev" id="cardImgPrev" style="${img?`background-image:url(${img})`:''}">${img?'':ico('card')}</div><div class="img-actions"><label class="btn sm"><input type="file" id="cardImgInput" accept="image/png,image/jpeg,image/webp" hidden>${ico('upload')}Escolher imagem</label>${c?.image?`<button type="button" class="btn sm ghost" data-act="cardimg-remove">Remover</button>`:''}</div></div><p class="mini" style="margin-top:8px">Use uma imagem sem número, nome e código de segurança do cartão. Ela fica salva só neste aparelho e no backup.</p></div></div><p class="mini" style="margin-top:12px">Mudar as datas não altera lançamentos já cadastrados, apenas as estimativas futuras.</p>`,f=>{let item={id:c?.id||uid(),name:f.get('name').trim(),limit:+f.get('limit'),close:+f.get('close'),due:+f.get('due'),color:f.get('color')};if(!item.name)return fail('Informe o nome do cartão.');if(pendingImg)item.image=pendingImg;if(c){Object.assign(c,item);if(pendingImg===null)delete c.image}else db.cards.push(item);pendingImg=undefined;return c?'Cartão atualizado':'Cartão adicionado'},c?'Salvar':'Adicionar')}
 function editBill(c){let k=c.id+'|'+month;dialog(`<h2 class="sheet-title">Fatura ${esc(c.name)}</h2><p class="sheet-text">Informe o total da fatura de ${esc(monthName(month))}, incluindo as compras já cadastradas. Deixe em branco para usar a soma automática. Não registre o pagamento da fatura como nova despesa.</p><label class="field"><span>Valor total da fatura (R$)</span><input name="amount" type="number" min="0" step="0.01" value="${db.overrides[k]??''}" placeholder="${sum(cardEntries(c.id,month)).toFixed(2)}" inputmode="decimal"></label>`,f=>{let v=f.get('amount');if(v==='')delete db.overrides[k];else db.overrides[k]=+v;return 'Fatura atualizada'})}
 function editBalance(){dialog(`<h2 class="sheet-title">${balance()===null?'Informar saldo':'Ajustar saldo'}</h2><p class="sheet-text">Quanto dinheiro você tem disponível agora, somando as contas que deseja controlar. Não inclua limite de cartão.</p><label class="amount-field"><b>R$</b><input name="balance" type="number" step=".01" required value="${balance()??''}" placeholder="0,00" inputmode="decimal" aria-label="Saldo real"></label><div class="note" style="margin-top:16px">${ico('info')}<span>Este valor vira a nova referência. As movimentações anteriores ficam no histórico, mas não são descontadas de novo.</span></div>`,f=>{db.wallet={base:+f.get('balance'),asOf:new Date().toISOString(),payments:{}};db.entries.forEach(e=>e.walletApplied=false);return 'Saldo atualizado'})}
-function settleEntry(e){if(!e)return;dialog(`<h2 class="sheet-title">Confirmar movimentação</h2><p class="sheet-text">${esc(e.desc)}, ${money(e.amount)}</p><label class="check"><input type="checkbox" name="settled" ${e.settled?'checked':''}>Já aconteceu (pago ou recebido)</label><div class="form-grid" style="margin-top:6px"><label class="field"><span>Data real</span><input type="date" name="actual" max="${localDate()}" value="${esc(e.actualDate||localDate())}" required></label><label class="field"><span>Meio utilizado</span><select name="channel">${opts(channels.map(x=>[x,x]),e.channel||'Não definido')}</select></label></div><label class="check" style="margin-top:6px"><input type="checkbox" name="apply" ${e.walletApplied?'checked':''} ${db.wallet.base===null?'disabled':''}>Refletir no saldo real atual</label><p class="mini">Marque a última opção só se o valor ainda não estiver incluído no saldo de referência.</p>`,f=>{e.settled=f.get('settled')==='on';e.actualDate=e.settled?f.get('actual'):null;e.channel=f.get('channel');e.walletApplied=e.settled&&db.wallet.base!==null&&f.get('apply')==='on';return 'Movimentação atualizada'},'Confirmar')}
-async function payCard(c){let k=c.id+'|'+month;if(paid(c.id,month)){if(!await ask('Desmarcar pagamento?',`A fatura ${c.name} de ${monthName(month)} volta a ficar em aberto. Se o pagamento foi descontado do saldo desde o último ajuste, o valor é devolvido ao saldo.`,{ok:'Desmarcar'}))return;delete db.wallet.payments[k];db.paid[k]=false;save();render();toast('Pagamento desmarcado');return}dialog(`<h2 class="sheet-title">Pagar fatura ${esc(c.name)}</h2><p class="sheet-text">Total de ${esc(monthName(month))}</p><div class="sheet-amount">${money(bill(c.id,month))}</div><label class="check" style="margin-top:10px"><input type="checkbox" name="apply" ${db.wallet.base===null?'disabled':''}>Descontar este pagamento do saldo real agora</label><p class="mini">Confirme só um pagamento já feito. Não marque o desconto se o pagamento já estiver refletido no saldo informado.</p>`,f=>{db.paid[k]=true;if(db.wallet.base!==null&&f.get('apply')==='on')db.wallet.payments[k]=bill(c.id,month);return 'Fatura marcada como paga'},'Marcar paga')}
+function settleEntry(e){if(!e)return;dialog(`<h2 class="sheet-title">Confirmar movimentação</h2><p class="sheet-text">${esc(e.desc)}, ${money(e.amount)}</p><label class="check"><input type="checkbox" name="settled" checked>Já aconteceu (pago ou recebido)</label><div class="form-grid" style="margin-top:6px"><label class="field"><span>Data real</span><input type="date" name="actual" max="${localDate()}" value="${esc(e.actualDate||localDate())}" required></label><label class="field"><span>Meio utilizado</span><select name="channel">${opts(channels.map(x=>[x,x]),e.channel||'Não definido')}</select></label></div><label class="check" style="margin-top:6px"><input type="checkbox" name="apply" ${e.walletApplied||(!e.settled&&db.wallet.base!==null)?'checked':''} ${db.wallet.base===null?'disabled':''}>Refletir no saldo disponível</label><p class="mini">Marque a última opção só se o valor ainda não estiver incluído no saldo de referência.</p>`,f=>{e.settled=f.get('settled')==='on';e.actualDate=e.settled?f.get('actual'):null;e.channel=f.get('channel');e.walletApplied=e.settled&&db.wallet.base!==null&&f.get('apply')==='on';return 'Movimentação atualizada'},'Confirmar')}
+async function payCard(c){let k=c.id+'|'+month;if(paid(c.id,month)){if(!await ask('Desmarcar pagamento?',`A fatura ${c.name} de ${monthName(month)} volta a ficar em aberto. Se o pagamento foi descontado do saldo desde o último ajuste, o valor é devolvido ao saldo.`,{ok:'Desmarcar'}))return;delete db.wallet.payments[k];db.paid[k]=false;save();render();toast('Pagamento desmarcado');return}dialog(`<h2 class="sheet-title">Pagar fatura ${esc(c.name)}</h2><p class="sheet-text">Total de ${esc(monthName(month))}</p><div class="sheet-amount">${money(bill(c.id,month))}</div><label class="check" style="margin-top:10px"><input type="checkbox" name="apply" ${db.wallet.base===null?'disabled':'checked'}>Descontar este pagamento do saldo real agora</label><p class="mini">Confirme um pagamento já feito. Desmarque o desconto se o pagamento já estiver refletido no saldo informado.</p>`,f=>{db.paid[k]=true;if(db.wallet.base!==null&&f.get('apply')==='on')db.wallet.payments[k]=bill(c.id,month);return 'Fatura marcada como paga'},'Marcar paga')}
 function editEntry(e){if(!e)return;dialog(`<h2 class="sheet-title">Editar lançamento</h2>${e.part?'<p class="sheet-text">A alteração vale somente para esta parcela.</p>':''}<div class="form-grid"><label class="field wide"><span>Descrição</span><input name="desc" required maxlength="150" value="${esc(e.desc)}"></label><label class="field"><span>Valor (R$)</span><input name="amount" type="number" min="0.01" step=".01" required value="${e.amount}" inputmode="decimal"></label><label class="field"><span>Categoria</span><select name="category">${opts(categories.map(x=>[x,x]),e.category)}</select></label><label class="field"><span>Data original</span><input name="date" type="date" required value="${e.date}"></label><label class="field wide"><span>Mês de cobrança</span><input name="month" type="month" required value="${e.month}"></label>${e.method==='direct'?`<label class="field wide"><span>Meio utilizado</span><select name="channel">${opts(channels.map(x=>[x,x]),e.channel||'Não definido')}</select></label>`:''}</div>${e.walletApplied?`<div class="note" style="margin-top:14px">${ico('info')}<span>Alterar o valor também ajusta o saldo real.</span></div>`:''}`,f=>{const desc=f.get('desc').trim();if(!desc)return false;Object.assign(e,{desc,amount:+f.get('amount'),date:f.get('date'),month:f.get('month'),category:f.get('category')});if(e.method==='direct')e.channel=f.get('channel');return 'Lançamento atualizado'})}
 function entrySheet(e){if(!e)return;const c=card(e.method),st=e.method==='direct'?(e.settled?(e.walletApplied?'Confirmado e refletido no saldo real':'Confirmado, não descontado do saldo'):'Previsto, ainda não confirmado'):(e.part?'Parcela '+e.part:'À vista'),id=esc(e.id);openSheet(`<p class="mini">${e.type==='income'?'Receita':'Despesa'}${c?' no cartão '+esc(c.name):''}</p><div class="sheet-amount ${e.type==='income'?'good':''}">${e.type==='income'?'+':'−'} ${money(e.amount)}</div><h2 class="sheet-title" style="margin-top:2px">${esc(e.desc)}</h2><div class="lines" style="margin-top:8px">${kv('Categoria',`${esc(e.category)}`)}${kv('Forma de pagamento',esc(c?c.name:(e.channel||'Não definido')))}${kv('Data',dateLabel(e.date))}${kv(c?'Fatura':'Mês',esc(cap(monthLong(e.month))))}${kv('Situação',esc(st))}${e.actualDate?kv('Data real',dateLabel(e.actualDate)):''}</div>`,`<button type="button" class="btn danger icon-only" data-act="delentry" data-id="${id}" aria-label="Excluir lançamento">${ico('trash')}</button>${e.method==='direct'?`<button type="button" class="btn" data-act="settle" data-id="${id}">${e.settled?'Confirmação':'Confirmar'}</button>`:''}<button type="button" class="btn primary" data-act="editentry" data-id="${id}">${ico('pencil')}Editar</button>`)}
 function deleteEntry(id){const i=db.entries.findIndex(x=>x.id===id);if(i<0)return;const [removed]=db.entries.splice(i,1);closeSheet();save();render();toast(removed.part?'Parcela excluída':'Lançamento excluído',{icon:'trash',ms:6000,action:{label:'Desfazer',fn:()=>{if(db.entries.some(x=>x.id===removed.id))return;db.entries.splice(Math.min(i,db.entries.length),0,removed);fresh.add(removed.id);save();render();toast('Lançamento restaurado',{icon:'undo'})}}})}
@@ -1550,16 +1621,16 @@ function refreshTrend(button,field){
 
 /* ---------- eventos ---------- */
 const ACT={
- 'account-extract':()=>focusAccountExtract(),
+ 'account-extract':()=>go({tab:'Caixa'},'tab',focusAccountExtract),
  'account-filter':b=>{
    accountFilter=b.dataset.filter;
    render();
    $('accountExtract').querySelector('[aria-pressed=true]').focus({preventScroll:true});
  },
- 'account-income':()=>{
+ 'cash-entry':b=>{
    month=localDate().slice(0,7);
    go({tab:'Lançamentos'},'tab',()=>{
-     $('entryForm').querySelector('[name=type][value=income]').checked=true;
+     $('entryForm').elements.type.value=b.dataset.type;
      updatePreview();
      $('amount').focus({preventScroll:true});
    });
@@ -1589,7 +1660,7 @@ const ACT={
  'cardimg-remove':()=>{pendingImg=null;const pv=$('cardImgPrev');if(pv){pv.style.backgroundImage='';pv.innerHTML=ico('card')}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.tab){e.preventDefault();go({tab:b.dataset.tab},'tab');return}const a=b.dataset.act;if(!a||!ACT[a])return;e.preventDefault();const id=b.dataset.id;ACT[a](b,id,id!==undefined?card(id):undefined)});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='cardImgInput'){processCardImage(t.files[0]);t.value='';return}if(t.id==='statementFilter'){detailFilter=t.value;refreshRows();return}if(t.id==='month'){if(t.value)setMonth(t.value);return}if(t.id==='hideToggle'){setHide(t.checked);return}if(t.name==='type'&&t.form?.id==='entryForm'){updatePreview(true);return}if(['method','entryDate','settled'].includes(t.id))updatePreview(t.id!=='settled')});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='cardImgInput'){processCardImage(t.files[0]);t.value='';return}if(t.id==='statementFilter'){detailFilter=t.value;refreshRows();return}if(t.id==='month'){if(t.value)setMonth(t.value);return}if(t.id==='hideToggle'){setHide(t.checked);return}if(t.name==='type'&&t.form?.id==='entryForm'){updatePreview(true);return}if(t.form?.id==='entryForm'&&['settled','apply'].includes(t.id)){t.dataset.choice=t.checked?'yes':'no';updatePreview(false);return}if(['method','entryDate'].includes(t.id))updatePreview()});
 document.addEventListener('input',e=>{const id=e.target.id;if(id==='statementSearch'){detailQuery=e.target.value;refreshRows()}else if(id==='amount'||id==='parts'||id==='incomeRepeat')previewText()});
 document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDefault();tryLogin(e.target);return}if(e.target.id==='entryForm'){e.preventDefault();submitEntry(e.target)}else if(e.target.id==='settingsForm'){e.preventDefault();let f=new FormData(e.target);db.gross=+f.get('gross');db.net=f.get('net')===''?null:+f.get('net');db.payday=+f.get('payday');save();render();buzz();toast('Renda salva')}});
 $('import').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let x;try{x=JSON.parse(await f.text())}catch(err){x=null}if(x&&x.format==='mcf-protegido'&&x.data){importProtected(x);return}if(!x||!validData(x)){toast('Arquivo de backup inválido. Escolha um JSON exportado por este app.',{tone:'bad',icon:'alert',ms:5000});return}confirmImport(x)});
@@ -1699,7 +1770,7 @@ if(recovered!==null)setTimeout(()=>toast('Os dados salvos estavam em formato inv
 
 </script>
 <script>
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=124',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=125',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
 </script>
 </body>
 </html>
