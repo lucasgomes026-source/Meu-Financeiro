@@ -1012,6 +1012,35 @@ html.hide-values .trend-plot,html.hide-values .trend-category-bar{opacity:0}
   .account-details{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+.agenda-summary{max-width:760px}
+.agenda-filters{margin-bottom:12px;max-width:100%;flex-wrap:wrap}
+.agenda-filters button{min-height:40px}
+.agenda-list{display:grid;gap:10px}
+.agenda-group{padding-block:10px;border:1px solid var(--line)}
+.agenda-group h3,.agenda-closing summary{display:flex;gap:8px;align-items:center;font-size:15px}
+.agenda-group h3{padding-bottom:6px}
+.agenda-event{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;
+  text-align:left;width:100%;min-height:48px;padding:9px 0;background:transparent;border:0
+}
+.agenda-events>.agenda-event+.agenda-event,.agenda-closing .agenda-event+.agenda-event{border-top:1px solid var(--line)}
+.agenda-event .row-title{white-space:normal;overflow-wrap:anywhere}
+.agenda-event .row-sub{white-space:normal}
+.agenda-amount{display:grid;justify-items:end;text-align:right;gap:3px;min-width:0;max-width:40vw}
+.agenda-amount strong{font-size:14px;overflow-wrap:anywhere}
+.agenda-amount .chip{font-size:11px}
+.agenda-closing summary{cursor:pointer;font-weight:700;margin-bottom:6px}
+.agenda-closing time{font-size:13px;color:var(--muted)}
+.cost-heading,.paste-purchase-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:9px}
+.cost-increase{padding-bottom:8px}
+.cost-increase .kv{padding-bottom:2px}
+.cost-options{display:grid;gap:4px;margin-top:10px}
+.cost-options label{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:9px;align-items:center;padding-block:5px;cursor:pointer}
+.cost-options input{appearance:auto;width:18px;min-height:18px;height:18px;padding:0;accent-color:var(--accent)}
+.cost-rate{display:grid;grid-template-columns:1fr minmax(75px,120px);gap:12px;align-items:center;margin-top:10px}
+#aiSummary{width:100%;margin-top:8px}
+#costPanel{scroll-margin-top:82px}
+
 </style>
 </head>
 <body>
@@ -1055,7 +1084,7 @@ html.hide-values .trend-plot,html.hide-values .trend-category-bar{opacity:0}
 <script>
 'use strict';
 /* Meu Financeiro 12.0. Ícones: Lucide (ISC). Fonte: fonte do sistema (SF Pro no iPhone) ou Inter (SIL OFL 1.1). */
-const KEY='mcf-v1',UIKEY='mcf-ui',LOCKKEY='mcf-lock',VERSION='12.5';
+const KEY='mcf-v1',UIKEY='mcf-ui',LOCKKEY='mcf-lock',VERSION='12.6';
 const $=id=>document.getElementById(id);
 const BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const BRL0=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
@@ -1325,6 +1354,84 @@ function trendCategories(m){
       <span class="row-end">${money(value)}<small class="money">${Math.round(value/total*100)}%</small></span></div>`).join('')}</div>`:empty('O mês ainda não tem despesas detalhadas.')}
     <p class="trend-method">Percentuais sobre os lançamentos classificados. Totais manuais de faturas entram no orçamento e podem diferir da soma por categoria.</p></section>`;
 }
+/* ---------- Análise de gastos ---------- */
+const reviewCategories=['Alimentação','Lazer','Assinaturas','Compras'];
+let savingCategories=new Set(reviewCategories),savingRate=10;
+function spendingBreakdown(m){
+  const entries=expenses(m);
+  const byCategory=new Map();
+  for(const e of entries)byCategory.set(e.category,(byCategory.get(e.category)||0)+e.amount);
+  const breakdown=[...byCategory].sort((a,b)=>b[1]-a[1]);
+  const detailed=sum(entries),installments=sum(entries.filter(e=>e.part));
+  const cardDifference=totalBills(m)-sum(entries.filter(e=>e.method!=='direct'));
+  return {m,breakdown,detailed,installments,cardDifference,total:spending(m),direct:other(m),cards:totalBills(m)};
+}
+function costComparison(m,analysis){
+  const todayMonth=localDate().slice(0,7);
+  const history=Array.from({length:3},(_,i)=>offset(m,-1-i)).filter(x=>x<todayMonth)
+    .map(spendingBreakdown).filter(r=>r.detailed>0);
+  const comparisons=analysis.breakdown.map(([name,value])=>{
+    const average=history.length?history.reduce((total,r)=>total+(r.breakdown.find(([key])=>key===name)?.[1]||0),0)/history.length:null;
+    return {name,value,average,delta:average===null?null:value-average};
+  });
+  const increases=comparisons.filter(r=>r.delta!==null&&r.delta>=.01).sort((a,b)=>b.delta-a.delta);
+  return {history,comparisons,increases};
+}
+function savingsEstimate(analysis){
+  const total=analysis.breakdown.filter(([k])=>savingCategories.has(k)).reduce((n,[,v])=>n+v,0);
+  return total*savingRate/100;
+}
+function costAnalysis(m){
+  const a=spendingBreakdown(m),comp=costComparison(m,a),top=a.breakdown[0];
+  return `<section class="sec" id="costPanel" tabindex="-1" aria-labelledby="costTitle">
+    <div class="cost-heading"><div><h2 id="costTitle">Para onde foi o dinheiro?</h2><p class="mini">${esc(cap(monthLong(m)))} · Valores lançados e previstos</p></div><button type="button" class="btn sm soft" data-act="review-ai" data-month="${m}">Resumo para IA</button></div>
+    <div class="trend-layout">
+      <div class="panel trend-panel"><h3>Composição dos gastos</h3>
+        <div class="lines">${kv('Gastos diretos',money(a.direct))}${kv('Faturas',money(a.cards))}${kv('Parcelas detalhadas no mês',money(a.installments))}</div>
+        ${top?`<p class="trend-method">Maior categoria detalhada: <b>${esc(top[0])}</b>, <span class="money">${Math.round(top[1]/a.detailed*100)}%</span> do valor classificado.</p>`:''}
+        ${Math.abs(a.cardDifference)>=.01?`<p class="trend-method">Diferença entre faturas informadas e compras detalhadas: ${money(a.cardDifference)}.</p>`:''}
+      </div>
+      <div class="panel trend-panel"><h3>O que subiu</h3>
+        ${comp.increases.length?`<div class="lines cost-increases">${comp.increases.slice(0,4).map(r=>`<div class="cost-increase">${kv(esc(r.name),'+'+money(r.delta),'bad')}<p class="mini">Neste mês ${money(r.value)} · Média anterior ${money(r.average)}</p></div>`).join('')}</div>`:
+          empty(comp.history.length?'Nenhuma categoria cadastrada passou da média anterior.':'Ainda não há meses anteriores com despesas detalhadas para comparar.')}
+        ${comp.history.length?`<p class="trend-method">Base: ${comp.history.length} ${comp.history.length===1?'mês fechado com registros':'meses fechados com registros'} entre os 3 anteriores. O mês selecionado pode estar incompleto.</p>`:''}
+      </div>
+    </div>
+    <section class="sec panel trend-panel"><h3>Simular economia</h3>
+      <p class="trend-method">Escolha categorias e simule uma redução. O cálculo usa os gastos cadastrados para o mês.</p>
+      ${a.breakdown.length?`<div id="savingControls" class="cost-options">${a.breakdown.map(([k,v])=>`<label><input type="checkbox" value="${esc(k)}" ${savingCategories.has(k)?'checked':''}><span>${esc(k)}</span>${money(v)}</label>`).join('')}</div>
+      <label class="field cost-rate"><span>Redução simulada</span><select id="savingRate">${opts([[5,'5%'],[10,'10%'],[15,'15%'],[20,'20%'],[30,'30%']],savingRate)}</select></label>
+      <div class="lines" id="savingResult" data-month="${m}" aria-live="polite">${kv('Economia simulada no mês',money(savingsEstimate(a)),'good')}</div>`:empty('Cadastre despesas para simular uma redução.')}</section>
+  </section>`;
+}
+function refreshSavings(t){
+  if(t.id==='savingRate')savingRate=Number(t.value);
+  else if(t.checked)savingCategories.add(t.value);
+  else savingCategories.delete(t.value);
+  const result=$('savingResult');
+  result.innerHTML=kv('Economia simulada no mês',money(savingsEstimate(spendingBreakdown(result.dataset.month))),'good');
+}
+function openAIReview(m){
+  const a=spendingBreakdown(m),comp=costComparison(m,a);
+  const cats=comp.comparisons.map(({name,value,average})=>`- ${name}: ${cash(value)}${average===null?'':'; média anterior '+cash(average)}`).join('\n');
+  const report=[
+    'Analise este orçamento pessoal em português. Identifique as categorias que mais pesam, os aumentos que merecem revisão e três medidas realistas de economia. Diferencie valores lançados de estimativas e explicite os dados que faltarem.',
+    'Mês de cobrança: '+monthLong(m),
+    'Gastos diretos: '+cash(a.direct),
+    'Faturas: '+cash(a.cards),
+    'Parcelas detalhadas já incluídas nas despesas: '+cash(a.installments),
+    'Diferença entre faturas e compras detalhadas: '+cash(a.cardDifference),
+    'Meses fechados com despesas detalhadas usados como referência: '+comp.history.length,
+    'Valores por categoria (mês selecionado pode estar incompleto):',
+    cats||'Sem compras categorizadas.',
+    'Simulação manual: '+savingRate+'% de redução nas categorias selecionadas equivale a '+cash(savingsEstimate(a))+'.'
+  ].join('\n');
+  openSheet(`<h2 class="sheet-title">Resumo para IA</h2><p class="sheet-text">Revise os totais por categoria. O app só copia o texto quando você pede. O resumo contém valores financeiros.</p>
+    <label class="field"><span>Resumo para copiar</span><textarea id="aiSummary" rows="10" readonly ${ui.hide?'hidden':''}>${esc(report)}</textarea></label>
+    ${ui.hide?'<button type="button" class="btn" data-act="show-ai-summary">Mostrar resumo</button>':''}`,
+    '<button type="button" class="btn" data-act="cancel">Fechar</button><button type="button" class="btn primary" data-act="copy-ai-summary">Copiar resumo</button>');
+}
+
 function trends(){
   const todayMonth=localDate().slice(0,7);
   const reference=trendMode==='forecast'
@@ -1343,7 +1450,7 @@ function trends(){
   const asPeriod=trendMode==='history'
     ?trendKpi('Sobra média dos meses anteriores',past.length?money(past.reduce((n,r)=>n+r.net,0)/past.length):'—')
     :trendKpi('Meses projetados com déficit',future.length?`${deficits.length} de ${future.length}`:'—',deficits.length?'bad':'');
-  return `<h1 class="page-title">Tendências</h1><p class="page-sub">Evolução do orçamento, risco de déficit e composição dos gastos.</p>
+  return `<div class="paste-purchase-bar"><h1 class="page-title">Tendências</h1><button type="button" class="btn sm soft" data-act="go-cost">Análise de gastos</button></div><p class="page-sub">Evolução do orçamento, risco de déficit e composição dos gastos.</p>
   <section class="panel trend-panel">
     <div class="panel-head"><div><h3>Sobra mensal</h3><p>Receitas previstas menos despesas cadastradas</p></div></div>
     <div class="trend-filters">
@@ -1365,7 +1472,8 @@ function trends(){
     ${deficits.length?`<p class="note warn" style="margin-top:10px">${ico('alert')}<span>Primeiro déficit previsto em ${esc(monthLong(deficits[0].m))}: ${money(-deficits[0].net)}.</span></p>`:''}
     <details class="trend-method"><summary>Como os valores são calculados</summary><p>A sobra compara receitas e despesas do orçamento. A renda fixa usa o salário configurado hoje. Meses anteriores sem registros ficam em branco. Projeções incluem somente valores cadastrados.</p></details>
   </section>
-  <div class="sec trend-layout">${trendCash(todayMonth)}${trendCategories(selected.m)}</div>`;
+  <div class="sec trend-layout">${trendCash(todayMonth)}${trendCategories(selected.m)}</div>
+  ${costAnalysis(selected.m)}`;
 }
 
 /* ---------- relatório diário ---------- */
@@ -1496,9 +1604,37 @@ function focusAccountExtract(){
   extract.scrollIntoView({behavior:reduced()?'instant':'smooth',block:'start'});
 }
 
+/* ---------- Lançamento por mensagem ---------- */
+function parsePurchaseText(text){
+  // Formato deliberadamente estrito para evitar tratar data, cartão ou parcela como valor.
+  const match=String(text||'').trim().match(/^(.{1,150}?)\s+(?:R\$\s*)?((?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?)(?:\s+(Pix|Débito|Dinheiro|Boleto|Transferência))?$/iu);
+  if(!match||/[\d\/,.-]\s*$|R\$|\d+,\d{1,2}\b/i.test(match[1]))return null;
+  const amount=Number(match[2].replaceAll('.','').replace(',','.'));
+  if(!Number.isSafeInteger(Math.round(amount*100))||amount<=0)return null;
+  return {description:match[1].trim(),amount,channel:channels.find(ch=>ch.toLocaleLowerCase('pt-BR')===match[3]?.toLocaleLowerCase('pt-BR'))};
+}
+function pastePurchase(){
+  openSheet(`<h2 class="sheet-title">Colar compra do WhatsApp</h2><p class="sheet-text">Cole uma compra por vez. Exemplo: <b>Padaria R$ 25,90 Pix</b>. Confira a data, o cartão e a categoria no formulário.</p>
+    <label class="field"><span>Mensagem</span><textarea name="purchase" rows="3" maxlength="220" required placeholder="Padaria R$ 25,90 Pix"></textarea></label>`,
+    '<button type="button" class="btn" data-act="cancel">Cancelar</button><button type="submit" class="btn primary">Preencher lançamento</button>');
+  $('editForm').onsubmit=event=>{
+    event.preventDefault();
+    const purchase=parsePurchaseText(new FormData(event.currentTarget).get('purchase'));
+    if(!purchase)return fail('Use descrição e valor, como Padaria R$ 25,90 Pix.');
+    $('entryForm').elements.type.value='expense';
+    $('method').value='direct';
+    if(purchase.channel)$('channel').value=purchase.channel;
+    $('desc').value=purchase.description;
+    $('amount').value=purchase.amount;
+    updatePreview();
+    $('edit').addEventListener('close',()=>$('desc')?.focus({preventScroll:true}),{once:true});
+    closeSheet();
+  };
+}
+
 /* ---------- Lançar ---------- */
 function entriesPage(){const today=localDate(),date=month===today.slice(0,7)?today:month+'-01',list=byMonth(month).slice().sort((a,b)=>b.date.localeCompare(a.date));
-return `<h1 class="page-title">Lançar</h1><p class="page-sub">Gastos no Pix ou débito, compras no cartão e receitas extras.</p>
+return `<div class="paste-purchase-bar"><h1 class="page-title">Lançar</h1><button type="button" class="btn sm soft" data-act="paste-purchase">Colar do WhatsApp</button></div><p class="page-sub">Gastos no Pix ou débito, compras no cartão e receitas extras.</p>
 <div class="split entries"><section class="panel form-panel"><form id="entryForm" autocomplete="off" novalidate><div class="seg wide" role="radiogroup" aria-label="Tipo de lançamento"><label><input type="radio" name="type" value="expense" checked>Despesa</label><label><input type="radio" name="type" value="income">Receita</label></div>
 <label class="amount-field" style="margin-top:14px"><b>R$</b><input name="amount" id="amount" type="number" min="0.01" step="0.01" required placeholder="0,00" inputmode="decimal" aria-label="Valor total"></label>
 <div class="form-grid" style="margin-top:16px"><label class="field wide"><span>Descrição</span><input name="desc" id="desc" required maxlength="150" placeholder="Ex.: padaria, energia, Pix recebido"></label><label class="field" id="methodLabel"><span>Forma de pagamento</span><select name="method" id="method">${opts([['direct','Sem cartão'],...db.cards.map(c=>[c.id,c.name])],'direct')}</select></label><label class="field" id="channelLabel"><span>Meio utilizado</span><select name="channel" id="channel">${opts(channels.map(x=>[x,x]),'Pix')}</select></label><label class="field" id="partsLabel"><span>Parcelas</span><input name="parts" id="parts" type="number" min="1" max="60" value="1" required inputmode="numeric"></label><label class="field"><span>Categoria</span><select name="category">${opts(categories.map(c=>[c,c]),'Outros')}</select></label><label class="field"><span>Data</span><input name="date" id="entryDate" type="date" value="${date}" required></label><label class="field wide"><span>Mês de cobrança</span><input name="first" id="first" type="month" required></label><label class="field wide" id="repeatLabel" hidden><span>Repetir receita</span><select name="repeat" id="incomeRepeat" disabled>${opts([['1','Uma vez'],...Array.from({length:11},(_,i)=>[String(i+2),(i+2)+' meses'])],'1')}</select></label></div>
@@ -1569,11 +1705,48 @@ return `<div class="statement"><button class="back" data-act="backcards">${ico('
 <div class="col"><section class="panel sec mov"><div class="panel-head"><div><h3>Movimentações</h3><p>${esc(cap(monthLong(month)))}</p></div><button class="btn sm soft" data-act="statement-add" data-id="${id}">${ico('plus')}Compra</button></div><div class="lines">${kv('Compras e cobranças detalhadas',money(subtotal))}${diff!==0?kv(note?.credit&&Math.abs(diff+note.credit.amount)<.01?esc(note.credit.description):'Diferença para o total informado',`${diff<0?'− ':'+ '}${money(Math.abs(diff))}`):''}${note?.cards?.length?note.cards.map(s=>kv(`${esc(s.name)} (total informado)`,money(s.amount))).join(''):''}</div>${note?.description?`<div class="note" style="margin-top:10px">${ico('info')}<span>${esc(note.description)}</span></div>`:''}${note?.unallocatedFutureInstallments?`<div class="note" style="margin-top:10px">${ico('info')}<span>Parcelas futuras ainda sem mês identificado: ${money(note.unallocatedFutureInstallments)} (fora da projeção).</span></div>`:''}<div class="tools"><label class="search">${ico('search')}<input id="statementSearch" type="search" placeholder="Buscar compra" value="${esc(detailQuery)}" aria-label="Buscar compra" enterkeyhint="search"></label><select id="statementFilter" aria-label="Mostrar">${opts([['all','Todas'],['parts','Parceladas'],['single','Sem parcela'],...[...new Set(cardEntries(c.id,month).map(statementGroup))].filter(Boolean).map(x=>[x,x])],detailFilter)}</select></div><div id="statementRows">${statementRows(c)}</div></section></div></div></div>`}
 
 /* ---------- Agenda ---------- */
-function calendar(){const today=localDate(),events=[{date:month+'-'+fmt(Math.min(db.payday,last(month))),name:'Salário',sub:'Recebimento previsto',v:db.net??db.gross,type:'income'},...expenses(month).filter(e=>e.method==='direct'&&!e.settled).map(e=>({date:e.date,name:e.desc,sub:'Gasto previsto',v:e.amount,type:'direct',eid:e.id,cat:e.category})),...db.cards.flatMap(c=>[{date:closeDate(c,month),name:c.name,sub:'Fechamento da fatura',type:'close',color:c.color},{date:dueDate(c,month),name:c.name,sub:'Vencimento da fatura',type:'bill',v:bill(c.id,month),id:c.id,color:c.color}])].sort((a,b)=>a.date.localeCompare(b.date));
-const days=[];for(const e of events){const g=days[days.length-1];if(g&&g.date===e.date)g.items.push(e);else days.push({date:e.date,items:[e]})}
-const row=e=>{const amt=e.v!==undefined?`<span class="row-amount money ${e.type==='income'?'in':''}">${e.type==='income'?'+ ':e.type==='direct'?'− ':''}${cash(e.v)}</span>`:'';if(e.type==='bill'){const pd=paid(e.id,month);return `<button class="row" data-act="statement" data-id="${esc(e.id)}">${tile('receipt',e.color)}<span class="row-main"><span class="row-title">${esc(e.name)}</span><span class="row-sub">${e.sub}</span></span><span class="row-end">${amt}<span class="chip ${pd?'ok':'wait'}">${pd?'Paga':'Pendente'}</span></span></button>`}if(e.type==='direct')return `<button class="row" data-act="entry" data-id="${esc(e.eid)}">${tile('dashed','var(--warn)')}<span class="row-main"><span class="row-title">${esc(e.name)}</span><span class="row-sub">${e.sub}</span></span><span class="row-end">${amt}</span></button>`;return `<div class="row">${e.type==='income'?tile('in','var(--good)'):tile('lock',e.color)}<div class="row-main"><span class="row-title">${esc(e.name)}</span><span class="row-sub">${e.sub}</span></div><div class="row-end">${amt}</div></div>`};
-let marked=month!==today.slice(0,7),html='';for(const d of days){if(!marked&&d.date>=today){marked=true;if(d.date!==today)html+=`<div class="today-mark">Hoje, ${esc(F.day.format(dDate(today)))}</div>`}const dt=dDate(d.date),other=d.date.slice(0,7)!==month;html+=`<div class="day ${d.date<today?'past':''} ${d.date===today?'today':''}"><div class="day-num"><strong>${dt.getDate()}</strong><small>${other?abbr(d.date.slice(0,7)):F.wd.format(dt).replace('.','')}</small></div><div class="lines">${d.items.map(row).join('')}</div></div>`}if(!marked)html+=`<div class="today-mark">Hoje, ${esc(F.day.format(dDate(today)))}</div>`;
-return `<h1 class="page-title">Agenda</h1><p class="page-sub">Recebimentos, fechamentos e vencimentos de ${esc(monthLong(month))}. Datas estimadas, sem ajuste para feriados; fechamentos do mês anterior aparecem quando afetam a fatura.</p><section class="panel agenda" style="padding-block:8px">${html}</section>`}
+let agendaFilter='all';
+function agendaEventRow(e,today){
+  const late=e.date<today&&e.type!=='income'&&!e.paid;
+  const status=e.paid?'Pago':late?'Em atraso':e.type==='bill'?'Em aberto':'Previsto';
+  const color=e.type==='bill'?e.color:e.type==='income'?'var(--good)':'var(--warn)';
+  const icon=e.type==='bill'?'receipt':e.type==='income'?'in':'dashed';
+  const summary=`${tile(icon,color)}<span class="row-main"><span class="row-title">${esc(e.name)}</span><span class="row-sub">${e.kind}</span></span>
+    <span class="agenda-amount"><strong class="money ${e.type==='income'?'good':''}">${e.type==='income'?'+':'−'} ${money(e.amount)}</strong>
+    <span class="chip ${e.paid?'ok':late?'wait':''}">${status}</span></span>`;
+  return e.id?`<button class="agenda-event" type="button" data-act="${e.type==='bill'?'statement':'entry'}" data-id="${esc(e.id)}">${summary}</button>`:`<div class="agenda-event">${summary}</div>`;
+}
+function calendar(){
+  const today=localDate(),salary=db.net??db.gross;
+  const fixed=salary>0?[{date:month+'-'+fmt(Math.min(db.payday,last(month))),name:'Salário',amount:salary,type:'income',kind:'Recebimento previsto'}]:[];
+  const direct=byMonth(month).filter(e=>e.method==='direct'&&!e.settled).map(e=>({
+    date:e.date,name:e.desc,amount:e.amount,type:e.type,kind:e.type==='income'?'Recebimento previsto':'Gasto direto previsto',id:e.id
+  }));
+  const invoices=db.cards.map(c=>({date:dueDate(c,month),name:c.name,color:c.color,amount:bill(c.id,month),paid:paid(c.id,month),type:'bill',kind:'Vencimento de fatura',id:c.id})).filter(e=>e.amount>0);
+  const events=[...fixed,...direct,...invoices].sort((a,b)=>a.date.localeCompare(b.date));
+  const visible=events.filter(e=>agendaFilter==='all'||(agendaFilter==='in')===(e.type==='income'));
+  const pending=events.filter(e=>e.type!=='income'&&!e.paid);
+  const groups=new Map();
+  for(const event of visible){
+    if(!groups.has(event.date))groups.set(event.date,[]);
+    groups.get(event.date).push(event);
+  }
+  const closing=db.cards.map(c=>({c,date:closeDate(c,month)})).sort((a,b)=>a.date.localeCompare(b.date));
+  return `<h1 class="page-title">Agenda</h1><p class="page-sub">${esc(cap(monthLong(month)))} · Recebimentos e pagamentos previstos</p>
+    <div class="stats two agenda-summary">${stat('Entradas previstas',sum(events.filter(e=>e.type==='income')),'','good')}${stat('Saídas em aberto',sum(pending))}</div>
+    <section class="sec" aria-labelledby="agendaMov">
+      <div class="sec-head"><h2 id="agendaMov">Movimentações</h2></div>
+      <div class="seg agenda-filters" role="group" aria-label="Filtrar agenda">${[['all','Tudo'],['in','Entradas'],['out','Saídas']].map(([key,label])=>`<button type="button" data-act="agenda-filter" data-filter="${key}" aria-pressed="${agendaFilter===key}" class="${agendaFilter===key?'on':''}">${label}</button>`).join('')}</div>
+      <div class="agenda-list">${groups.size?[...groups].map(([date,items])=>`<section class="panel agenda-group">
+        <h3><time datetime="${esc(date)}">${esc(cap(F.day.format(dDate(date))))}</time>${date===today?'<span class="chip ok">Hoje</span>':''}</h3>
+        <div class="agenda-events">${items.map(e=>agendaEventRow(e,today)).join('')}</div></section>`).join(''):`<div class="panel">${empty('Nenhuma movimentação neste filtro.')}</div>`}</div>
+    </section>
+    ${closing.length?`<details class="sec panel agenda-closing"><summary>Fechamentos de cartão <span class="chip">${closing.length}</span></summary>
+      <p class="mini">Datas estimadas. Alguns fechamentos podem cair no mês anterior.</p>
+      <div class="lines">${closing.map(({c,date})=>`<button type="button" class="agenda-event" data-act="statement" data-id="${esc(c.id)}">${tile('lock',c.color)}
+        <span class="row-main"><span class="row-title">${esc(c.name)}</span></span><time datetime="${date}">${dateLabel(date)}</time></button>`).join('')}</div>
+    </details>`:''}`;
+}
 
 /* ---------- Ajustes ---------- */
 function settings(){const sec=!canLock()?`<div class="note">${ico('info')}<span>O login fica disponível quando o app é aberto em https (como no GitHub Pages) ou em localhost.</span></div>`:lockEnabled?`<div class="lines">${kv('Situação','<span class="chip ok">'+ico('lock')+'Ativo</span>')}</div><p class="mini" style="margin:6px 0 14px">Os dados estão criptografados. O app pede usuário e senha ao abrir e depois de 5 minutos em segundo plano.</p><div class="btn-row"><button class="btn" data-act="lock">${ico('lock')}Bloquear agora</button><button class="btn" data-act="changelock">${ico('pencil')}Trocar senha</button></div><button class="btn danger block" style="margin-top:10px" data-act="disablelock">Remover login</button>`:`<p class="mini" style="margin:6px 0 14px">Proteja os dados com usuário e senha. Eles passam a ficar criptografados neste aparelho. Não há como recuperar uma senha esquecida, então exporte um backup antes.</p><button class="btn primary block" data-act="enablelock">${ico('lock')}Ativar login</button>`;
@@ -1621,6 +1794,28 @@ function refreshTrend(button,field){
 
 /* ---------- eventos ---------- */
 const ACT={
+ 'agenda-filter':b=>{
+   agendaFilter=b.dataset.filter;
+   render();
+   $('app').querySelector('.agenda-filters [aria-pressed=true]').focus({preventScroll:true});
+ },
+ 'paste-purchase':()=>pastePurchase(),
+ 'go-cost':()=>{
+   $('costPanel').focus({preventScroll:true});
+   $('costPanel').scrollIntoView({behavior:reduced()?'instant':'smooth',block:'start'});
+ },
+ 'review-ai':b=>openAIReview(b.dataset.month),
+ 'show-ai-summary':b=>{$('aiSummary').hidden=false;b.hidden=true;$('aiSummary').focus()},
+ 'copy-ai-summary':async()=>{
+   const field=$('aiSummary');
+   try{await navigator.clipboard.writeText(field.value);toast('Resumo copiado')}
+   catch{
+     field.hidden=false;
+     field.focus();
+     field.select();
+     toast('Selecione e copie o texto do resumo.');
+   }
+ },
  'account-extract':()=>go({tab:'Caixa'},'tab',focusAccountExtract),
  'account-filter':b=>{
    accountFilter=b.dataset.filter;
@@ -1660,7 +1855,7 @@ const ACT={
  'cardimg-remove':()=>{pendingImg=null;const pv=$('cardImgPrev');if(pv){pv.style.backgroundImage='';pv.innerHTML=ico('card')}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.tab){e.preventDefault();go({tab:b.dataset.tab},'tab');return}const a=b.dataset.act;if(!a||!ACT[a])return;e.preventDefault();const id=b.dataset.id;ACT[a](b,id,id!==undefined?card(id):undefined)});
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='cardImgInput'){processCardImage(t.files[0]);t.value='';return}if(t.id==='statementFilter'){detailFilter=t.value;refreshRows();return}if(t.id==='month'){if(t.value)setMonth(t.value);return}if(t.id==='hideToggle'){setHide(t.checked);return}if(t.name==='type'&&t.form?.id==='entryForm'){updatePreview(true);return}if(t.form?.id==='entryForm'&&['settled','apply'].includes(t.id)){t.dataset.choice=t.checked?'yes':'no';updatePreview(false);return}if(['method','entryDate'].includes(t.id))updatePreview()});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='savingRate'||t.closest?.('#savingControls')){refreshSavings(t);return}if(t.id==='cardImgInput'){processCardImage(t.files[0]);t.value='';return}if(t.id==='statementFilter'){detailFilter=t.value;refreshRows();return}if(t.id==='month'){if(t.value)setMonth(t.value);return}if(t.id==='hideToggle'){setHide(t.checked);return}if(t.name==='type'&&t.form?.id==='entryForm'){updatePreview(true);return}if(t.form?.id==='entryForm'&&['settled','apply'].includes(t.id)){t.dataset.choice=t.checked?'yes':'no';updatePreview(false);return}if(['method','entryDate'].includes(t.id))updatePreview()});
 document.addEventListener('input',e=>{const id=e.target.id;if(id==='statementSearch'){detailQuery=e.target.value;refreshRows()}else if(id==='amount'||id==='parts'||id==='incomeRepeat')previewText()});
 document.addEventListener('submit',e=>{if(e.target.id==='loginForm'){e.preventDefault();tryLogin(e.target);return}if(e.target.id==='entryForm'){e.preventDefault();submitEntry(e.target)}else if(e.target.id==='settingsForm'){e.preventDefault();let f=new FormData(e.target);db.gross=+f.get('gross');db.net=f.get('net')===''?null:+f.get('net');db.payday=+f.get('payday');save();render();buzz();toast('Renda salva')}});
 $('import').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let x;try{x=JSON.parse(await f.text())}catch(err){x=null}if(x&&x.format==='mcf-protegido'&&x.data){importProtected(x);return}if(!x||!validData(x)){toast('Arquivo de backup inválido. Escolha um JSON exportado por este app.',{tone:'bad',icon:'alert',ms:5000});return}confirmImport(x)});
@@ -1770,7 +1965,7 @@ if(recovered!==null)setTimeout(()=>toast('Os dados salvos estavam em formato inv
 
 </script>
 <script>
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=125',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=126',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
 </script>
 </body>
 </html>
