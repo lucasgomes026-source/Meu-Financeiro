@@ -1041,6 +1041,27 @@ html.hide-values .trend-plot,html.hide-values .trend-category-bar{opacity:0}
 #aiSummary{width:100%;margin-top:8px}
 #costPanel{scroll-margin-top:82px}
 
+.face.has-bank-art{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,40%);column-gap:10px;row-gap:5px;
+  justify-content:initial;align-content:space-between;
+  background:radial-gradient(140% 135% at 100% 10%,color-mix(in srgb,var(--cc) 29%,transparent),transparent 70%),var(--card-ink)
+}
+.face.has-bank-art::before{opacity:.18}
+.face.has-bank-art .face-top{grid-area:1/1}
+.face.has-bank-art .face-mid{grid-area:2/1;align-self:start}
+.face.has-bank-art .face-name,.face.has-bank-art .face-amount{overflow-wrap:anywhere}
+.face.has-bank-art .face-amount{font-size:clamp(21px,4vw,30px)}
+.statement .face.has-bank-art .face-amount{font-size:clamp(25px,5vw,42px)}
+.face-bank-img{
+  width:100%;height:86px;object-fit:contain;object-position:center;grid-area:1/2/3/3;align-self:center;
+  filter:drop-shadow(0 5px 9px #0007)
+}
+.statement .face-bank-img{height:120px}
+.face.has-bank-art .face-foot,.face.has-bank-art .statement-dates{grid-column:1/-1}
+.face.has-bank-art .statement-dates .chip{justify-self:start;grid-column:1/-1}
+.home-card-art{display:block;width:60px;height:38px;object-fit:contain;object-position:left center}
+.home-card-art.custom{object-fit:cover;border-radius:6px}
+
 </style>
 </head>
 <body>
@@ -1084,7 +1105,7 @@ html.hide-values .trend-plot,html.hide-values .trend-category-bar{opacity:0}
 <script>
 'use strict';
 /* Meu Financeiro 12.0. Ícones: Lucide (ISC). Fonte: fonte do sistema (SF Pro no iPhone) ou Inter (SIL OFL 1.1). */
-const KEY='mcf-v1',UIKEY='mcf-ui',LOCKKEY='mcf-lock',VERSION='12.6';
+const KEY='mcf-v1',UIKEY='mcf-ui',LOCKKEY='mcf-lock',VERSION='12.7';
 const $=id=>document.getElementById(id);
 const BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const BRL0=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
@@ -1280,10 +1301,15 @@ for(const d of [$('edit'),$('ask')]){d.addEventListener('cancel',e=>{e.preventDe
 $('edit').addEventListener('click',e=>{if(e.target===$('edit'))closeSheet()});
 
 /* ---------- Início ---------- */
+function homeCardArt(c){
+  const custom=cardImg(c),art=custom||bankCardArt(c);
+  return art?`<img class="home-card-art${custom?' custom':''}" src="${art}" alt="" width="60" height="38" decoding="async">`
+    :`<span class="home-card-icon">${ico('card')}</span>`;
+}
 function dashboard(){
   const inc=income(month),sp=spending(month);
   const cards=db.cards.map(c=>`<button type="button" class="home-card" data-act="statement" data-id="${esc(c.id)}">
-    <span class="home-card-icon">${ico('card')}</span><span class="home-card-name">${esc(c.name)}</span>
+    ${homeCardArt(c)}<span class="home-card-name">${esc(c.name)}</span>
     <span class="mini">${paid(c.id,month)?'Fatura paga':'Vence '+dateLabel(dueDate(c,month))}</span>
     <span class="home-card-amount">${money(bill(c.id,month))}${ico('right')}</span></button>`).join('');
   return `<div class="home-title"><div><p>Meu Financeiro</p><h1 class="page-title">Sua visão geral</h1></div></div>
@@ -1693,7 +1719,29 @@ function submitEntry(form){const f=new FormData(form),type=f.get('type'),method=
  if(moved)swap(dir,render);else render()}
 
 /* ---------- Cartões ---------- */
-function face(c,big){const b=bill(c.id,month),p=paid(c.id,month),tag=big?'div':'button',img=cardImg(c);return `<${tag} class="face${img?' has-img':''}" style="--cc:${c.color};--vtn:${vtName(c.id)}${img?`;--img:url(${img})`:''}" ${big?'':`data-act="statement" data-id="${esc(c.id)}" aria-label="Ver fatura de ${esc(c.name)}"`}><span class="face-top"><span class="face-name">${esc(c.name)}</span>${big?(p?`<span class="chip ok">${ico('check')}Paga</span>`:'<span class="chip">Em aberto</span>'):'<span class="face-chipmark"></span>'}</span><span class="face-mid"><span class="face-label">Fatura de ${esc(monthName(month))}</span><span class="face-amount money">${cash(b)}</span></span>${big?`<span class="statement-dates"><span><small>Fechamento estimado</small><strong>${dateLabel(closeDate(c,month))}</strong></span><span><small>Vencimento estimado</small><strong>${dateLabel(dueDate(c,month))}</strong></span></span>`:`<span class="face-foot"><span>Vence ${dateLabel(dueDate(c,month))}</span>${p?`<span class="chip ok">${ico('check')}Paga</span>`:'<span class="chip">Em aberto</span>'}</span>`}</${tag}>`}
+const bankArtPatterns=[
+  [/\bmercado\s*pago\b/,'mercado-pago'],[/\bbradesco\b/,'bradesco'],
+  [/\binter\b/,'inter'],[/\bnubank\b/,'nubank'],[/\bsantander\b/,'santander'],[/\bitau\b/,'itau']
+];
+function bankCardArt(c){
+  const name=c.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const bank=bankArtPatterns.find(([pattern])=>pattern.test(name))?.[1];
+  return bank?`card-art/${bank}.webp`:'';
+}
+function face(c,big){
+  const b=bill(c.id,month),isPaid=paid(c.id,month),tag=big?'div':'button';
+  const img=cardImg(c),art=img?'':bankCardArt(c);
+  const status=isPaid?`<span class="chip ok">${ico('check')}Paga</span>`:'<span class="chip">Em aberto</span>';
+  return `<${tag} class="face${img?' has-img':art?' has-bank-art':''}"
+    style="--cc:${c.color};--vtn:${vtName(c.id)}${img?`;--img:url(${img})`:''}"
+    ${big?'':`data-act="statement" data-id="${esc(c.id)}" aria-label="Ver fatura de ${esc(c.name)}"`}>
+    <span class="face-top"><span class="face-name">${esc(c.name)}</span>${art?'':big?status:'<span class="face-chipmark"></span>'}</span>
+    <span class="face-mid"><span class="face-label">Fatura de ${esc(monthName(month))}</span><span class="face-amount money">${cash(b)}</span></span>
+    ${art?`<img class="face-bank-img" src="${art}" alt="" width="144" height="90" decoding="async">`:''}
+    ${big?`<span class="statement-dates"><span><small>Fechamento estimado</small><strong>${dateLabel(closeDate(c,month))}</strong></span><span><small>Vencimento estimado</small><strong>${dateLabel(dueDate(c,month))}</strong></span>${art?status:''}</span>`
+         :`<span class="face-foot"><span>Vence ${dateLabel(dueDate(c,month))}</span>${status}</span>`}
+  </${tag}>`;
+}
 function cardItem(c,i){const b=bill(c.id,month),p=paid(c.id,month),id=esc(c.id);return `<article class="card">${face(c)}<div class="card-body"><div class="card-meter">${bar(b,c.limit,c.color,i*50)}<div class="mini"><span>Fatura em relação ao limite</span><span>Limite ${money(c.limit)}</span></div></div><div class="dates"><div><small>Fechamento</small><strong>${dateShort(closeDate(c,month))}</strong></div><div><small>Vencimento</small><strong>${dateShort(dueDate(c,month))}</strong></div><div><small>Melhor compra</small><strong>${dateShort(bestDate(c,offset(month,-1)))}</strong></div></div><div class="btn-row"><button class="btn sm ${p?'soft':''}" data-act="paid" data-id="${id}">${p?ico('check')+'Paga':'Marcar paga'}</button><button class="btn sm" data-act="bill" data-id="${id}">Informar fatura</button><button class="btn sm icon-only" data-act="editcard" data-id="${id}" aria-label="Editar ${esc(c.name)}">${ico('pencil')}</button></div>${db.overrides[c.id+'|'+month]!==undefined?'<p class="mini" style="margin-top:8px">Valor manual ativo para este mês.</p>':''}</div></article>`}
 function cardsPage(){if(detailId&&card(detailId))return statement(card(detailId));return `<h1 class="page-title">Cartões</h1><p class="page-sub">Faturas de ${esc(monthLong(month))}. As datas são as informadas por você; o fechamento real pode variar conforme o banco.</p><div class="cards-grid">${db.cards.map(cardItem).join('')}</div><button class="btn block sec" data-act="newcard">${ico('plus')}Adicionar cartão</button><p class="mini sec">Compras feitas no dia do fechamento são estimadas para a fatura seguinte. Confirme no aplicativo do banco.</p>`}
 function statementRows(c){const all=cardEntries(c.id,month),query=detailQuery.toLocaleLowerCase('pt-BR').trim();let rows=all.filter(e=>(!query||[e.desc,e.category,e.date,e.part].some(v=>String(v||'').toLocaleLowerCase('pt-BR').includes(query)))&&(detailFilter==='all'||(detailFilter==='parts'?!!e.part:detailFilter==='single'?!e.part:statementGroup(e)===detailFilter))).sort((a,b)=>b.date.localeCompare(a.date));const groups=[...new Set(rows.map(statementGroup))];const note=db.statementNotes?.[c.id+'|'+month];
@@ -1965,7 +2013,7 @@ if(recovered!==null)setTimeout(()=>toast('Os dados salvos estavam em formato inv
 
 </script>
 <script>
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=126',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=127',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn)}
 </script>
 </body>
 </html>
