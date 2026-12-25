@@ -1,4 +1,4 @@
-const CACHE='mcf-android-v127';
+const CACHE='mcf-android-v128';
 const PAGES=['index.html','financeiro-v71.html'];
 const ASSETS=['./index.html','./financeiro-v71.html','./config.js','./manifest.webmanifest','./manifest-v72.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-192.png','./icon-maskable-512.png','./card-art/mercado-pago.webp','./card-art/bradesco.webp','./card-art/inter.webp','./card-art/nubank.webp','./card-art/santander.webp','./card-art/itau.webp'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
